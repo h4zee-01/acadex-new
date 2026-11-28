@@ -714,6 +714,15 @@ const pb = document.querySelectorAll('#pop button');
 pb[0].onclick = () => location.hash = '#profile';
 pb[1].onclick = () => location.hash = '#customize';
 
+// Hide / Show button for the live preview (mobile)
+const cf = V.customize;
+V.customize = (...a) => cf(...a).replace('<h2>Live preview</h2>', '<h2>Live preview<button class="btn ghost ptog" onclick="togPrev(this)">Hide</button></h2>');
+const togPrev = b => {
+  const p = b.closest('.cprev');
+  p.classList.toggle('min');
+  b.textContent = p.classList.contains('min') ? 'Show' : 'Hide';
+};
+
 /* ---------- ROUTER ---------- */
 function route() {
   const [v = 'home', a, b] = location.hash.slice(1).split('/');
@@ -738,3 +747,6 @@ function route() {
 addEventListener('hashchange', route);
 route();
 
+
+
+/*-----NUTS-----*/
