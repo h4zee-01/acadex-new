@@ -339,18 +339,4 @@ body{background:var(--bg);background-image:var(--bgimg,none);background-size:cov
   .csave .btn{flex:1}
 }
 
-/* ---------- Customize: compact preview on mobile ---------- */
-.ptog{display:none}
-@media(max-width:800px){
-  .cprev{padding:8px 10px;top:72px;box-shadow:0 6px 16px rgba(0,0,0,.15)}
-  .cprev>h2{display:flex;justify-content:space-between;align-items:center;font-size:.85rem;margin:0 0 6px}
-  .ptog{display:inline-block;padding:4px 12px;font-size:.75rem}
-  .cprev.min .pv{display:none}
-  .pv{padding:8px;gap:6px;border-radius:12px}
-  .pv .welcome{padding:10px}
-  .pv .welcome h1{font-size:.95rem}
-  .pv .panel{padding:6px}
-  .pv .panel h2{display:none}
-  .pv .row{padding:6px 10px;font-size:.8rem}
-  .pv .row .btn{padding:5px 10px;font-size:.75rem}
-}
+@media(max-width:800px){.cprev{position:static;box-shadow:none}}
