@@ -391,3 +391,23 @@ html.fs-l{font-size:18px}
 .mem{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center}
 .mem i{width:56px;height:56px;border-radius:50%;background:var(--blue);color:var(--btnt,#fff);display:grid;place-items:center;font-style:normal;font-weight:700;margin:0 auto 8px}
 .mem small{display:block;opacity:.65}
+
+/* ---------- Teacher: editors & viewers ---------- */
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.fgrid label{font-size:.8rem;display:flex;flex-direction:column;gap:4px;font-weight:600}
+.qcard{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.qhd{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.85rem;font-weight:700}
+.qhd input{width:70px;text-align:center;padding:6px}
+.orow{display:flex;gap:8px;align-items:center}
+.orow input[type=radio]{accent-color:var(--blue);width:18px;height:18px;flex-shrink:0}
+.fchip{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0}
+.fchip b{display:block;word-break:break-all}
+.fchip small{opacity:.65}
+.fico{font-size:1.6rem}
+.clk{cursor:pointer;transition:.2s}
+.clk:hover{border-color:var(--blue)}
+.vframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000;margin-top:10px}
+.vpdf{width:100%;height:55vh;border:1px solid var(--line);border-radius:12px;background:var(--card);margin-top:10px}
+.vq{padding:10px 12px;background:var(--soft);border-radius:12px;margin-top:8px}
+.vq small{display:block;opacity:.7}
+.vq .ok{color:var(--head,var(--blue));font-weight:700}

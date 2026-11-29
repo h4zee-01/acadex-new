@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ACADEX • Teacher</title>
+<link rel="stylesheet" href="student-dashboard.css">
+<script src="common.js" defer></script>
+<script src="teacher-dashboard.js" defer></script>
+</head>
+<body>
+
+<header class="top">
+  <div class="left">
+    <button class="ibtn burger trig" id="burger" aria-label="Menu"><span></span><span></span><span></span></button>
+    <a class="brand" href="#home">ACADEX</a><span class="chip a">Teacher</span>
+  </div>
+  <div class="right">
+    <button class="ibtn trig" id="bell" aria-label="Notifications">
+      <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><i class="badge"></i>
+    </button>
+    <button class="ibtn trig" id="mail" aria-label="Inbox">
+      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><i class="badge"></i>
+    </button>
+  </div>
+</header>
+
+<nav class="drop" id="menu">
+  <button>⚙️ Settings</button>
+  <button>📖 Guides</button>
+  <button>📄 Terms of Use</button>
+  <button>ℹ️ About</button>
+  <hr>
+  <button>🚪 Log out</button>
+</nav>
+<div class="drop" id="notif"><p>🔔 No new notifications</p></div>
+<div class="drop" id="inbox"><p>✉️ Your inbox is empty</p></div>
+
+<main class="main" id="view"></main>
+
+<div class="profile">
+  <div class="drop" id="pop">
+    <button>👤 Profile</button>
+    <button>🎨 Customize Website</button>
+  </div>
+  <span class="arrow"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></span>
+  <button class="avatar trig" id="avatar" aria-label="Teacher profile">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+  </button>
+</div>
+
+<aside class="cabinet" id="cabinet">
+  <button class="handle" id="handle" aria-label="Toggle navigation"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+  <div class="card" id="navTask" style="--i:1"></div>
+  <div class="card" id="navSched" style="--i:2"></div>
+  <div class="card" id="navGrade" style="--i:3"></div>
+</aside>
+
+<div class="toast" id="toast"></div>
+</body>
+</html>
