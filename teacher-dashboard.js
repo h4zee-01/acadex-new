@@ -110,7 +110,7 @@ const soon = (t, i) => () => `<div class="page"><button class="btn ghost back" o
 Object.assign(V, {tasks:soon('Task Management', '📝'), schedule:soon('Class & Exam Schedules', '📅'), grades:soon('Grades', '📊'), tsec:soon('Section', '🏫')});
 
 /* ---------- CABINET ---------- */
-const PAGES = {task:['tasks', 'tsec'], sched:['schedule', 'classes', 'exams'], grade:['grades']}; // later steps add their pages here
+const PAGES = {task:['tasks', 'tsec'], sched:['schedule', 'classes', 'exams'], grade:['grades', 'gsec']}; // later steps add their pages here
 function onRoute(page) {
   const nav = (el, inside, ico, title, sub, hash) => {
     el.innerHTML = inside
@@ -350,6 +350,9 @@ Object.assign(V, {
     </div></div>`;
   }
 });
+GUIDES.splice(1, 0,
+  ['📝', 'How do I give an assignment?', ['Open Task Management and pick a section.', 'Tap + New under Assignments.', 'Fill in the title, type, deadline and instructions.', 'Upload a file, or choose Build on the website and add questions (multiple choice, short answer, paragraph).', 'Tap Save. Tap an assignment any time to view, edit or delete it.']],
+  ['📚', 'How do I upload a lesson?', ['Open a section and tap + New under Lessons.', 'Add a title and an optional description.', 'Upload a PDF, PowerPoint or other file, or paste a YouTube link.', 'Tap Save.']]);
 
 /* ---------- SCHEDULES (assigned classes & proctoring) ---------- */
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
@@ -475,10 +478,200 @@ Object.assign(V, {
 
 GUIDES.splice(3, 0, ['📅', 'Where can I see my schedule?', ['Open Class & Exam Schedules in the cabinet.', 'Class Schedule shows your classes: subject, section, room and time. Exam and Summative Schedule shows the tests you proctor.', 'Tap a day to see its schedule. Tap the date at the top to see the exact exam and summative dates, and use the School Year & Term filter for other terms.']]);
 
+/* ---------- GRADES: terms, sections, students, grading, averages & submissions ---------- */
+const FN = ['Juan', 'Maria', 'Jose', 'Ana', 'Mark', 'Liza', 'Paolo', 'Bea', 'Carlo', 'Nina', 'Miguel', 'Angela', 'Rafael', 'Katrina', 'Joshua', 'Daniela', 'Gabriel', 'Sofia', 'Nathan', 'Isabel'];
+const LN = ['Dela Cruz', 'Santos', 'Reyes', 'Garcia', 'Villanueva', 'Ramos', 'Mendoza', 'Torres', 'Flores', 'Aquino', 'Bautista', 'Castillo', 'Navarro', 'Lopez', 'Fernandez'];
+const hs = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+const pc = (s, t) => t ? Math.round(s / t * 100) : 0;
+const fts = t => new Date(t).toLocaleString('en-US', {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+const chipH = (c, t) => `<span class="chip ${c}">${t}</span>`;
+const COUNT_MISSING = false;   // false = only graded work counts in the output average; true = missing past-due work counts as 0
+
+// sections by term: the current term uses mySections, older terms are sample data (later: Supabase)
+const PASTSEC = {
+  '25-2':[{id:'p-itmawd', name:'ITMAWD', grade:11, subject:'Programming 5', students:30, ico:'💻'}, {id:'p-ict', name:'ICT', grade:11, subject:'Computer Systems', students:28, ico:'🖥️'}],
+  '25-1':[{id:'q-ict', name:'ICT', grade:11, subject:'Computer Systems', students:29, ico:'🖥️'}, {id:'q-stem', name:'STEM', grade:12, subject:'Computer Applications', students:27, ico:'🔬'}]
+};
+const allSecs = () => [...mySections, ...Object.values(PASTSEC).flat()];
+const anySec = id => allSecs().find(s => s.id == id) || mySections[0];
+const secsFor = t => t == curId() ? mySections : (PASTSEC[t] || []);
+const isPast = sid => !mySections.some(s => s.id == sid);
+
+// sample students (the ITMAWD list includes the demo student from the student page)
+const RO = {};
+const rosterOf = sid => RO[sid] || (RO[sid] = (() => {
+  const si = allSecs().findIndex(s => s.id == sid), n = anySec(sid).students;
+  return Array.from({length:n}, (_, i) => sid == 'itmawd' && i == 0 ? {id:student.id, n:student.name}
+    : {id:`2025-${String((si + 1) * 1000 + i + 1).padStart(5, '0')}`, n:`${FN[(i * 7 + si * 3) % FN.length]} ${LN[(i * 5 + si) % LN.length]}`})
+    .sort((a, b) => a.n.localeCompare(b.n));
+})());
+
+// assignments: current term = what you created; older terms = sample outputs (read-only)
+const PASTAS = [['Quiz 1', 'Quiz', 40], ['Activity 1', 'Activity', 20], ['Midterm Project', 'Project', 100], ['Quiz 2', 'Quiz', 40]];
+const asOf = sid => isPast(sid) ? PASTAS.map(([t, type, pts], i) => ({id:`${sid}-${i}`, t, type, pts, mode:'file', due:`2025-10-0${i + 1}`, x:'', file:null, qs:[], past:true})) : TD[sid].as;
+
+// DEMO submissions: about 70% of students "submit" (older terms: almost everyone). Real ones come from Supabase later.
+const subOf = (a, st) => {
+  const h = hs(a.id + ':' + st.id);
+  if (a.past) return h % 20 ? {at:new Date(a.due + 'T12:00:00').getTime(), ans:null, file:{n:`${st.n.split(' ').pop().toLowerCase()}-${a.t.toLowerCase().replace(/\W+/g, '-')}.pdf`}} : null;
+  if (h % 10 >= 7) return null;
+  const due = new Date(a.due + 'T23:59:00').getTime();
+  const at = Math.min(due - (h % 3) * 864e5, Date.now() - (h % 48 + 1) * 36e5);
+  return {at,
+    ans:a.mode == 'online' ? a.qs.map((q, i) => q.t == 'mc' ? (hs(h + ':' + i) % 3 ? q.a : (q.a + 1) % q.o.length) : q.t == 'sa' ? 'Sample short answer.' : 'Sample paragraph answer written by the student.') : null,
+    file:a.mode == 'file' ? {n:`${st.n.split(' ').pop().toLowerCase()}-activity.pdf`} : null};
+};
+const sugg = (a, sub) => a.qs.reduce((n, q, i) => n + (q.t == 'mc' && sub.ans[i] == q.a ? +q.pts : 0), 0); // auto-check for multiple choice
+const findA = aid => { for (const sc of allSecs()) { const a = asOf(sc.id).find(x => x.id == aid); if (a) return {a, sc}; } };
+
+// grades you give (saved in this browser for the demo)
+let GR = {};
+try { GR = JSON.parse(localStorage.getItem('acadex_t_grades') || '{}'); } catch (e) {}
+const saveGR = () => { try { localStorage.setItem('acadex_t_grades', JSON.stringify(GR)); } catch (e) {} };
+const grOf = (a, st) => a.past ? (subOf(a, st) ? {s:Math.round(a.pts * (55 + hs(a.id + ':' + st.id) % 45) / 100), c:''} : null) : ((GR[a.id] || {})[st.id] || null);
+
+// OUTPUT AVERAGE = average of the outputs graded on ACADEX only (points-weighted). It is NOT the official final grade.
+const avgOf = (as, st) => {
+  let sc = 0, tt = 0;
+  as.forEach(a => {
+    const g = grOf(a, st);
+    if (g) { sc += g.s; tt += a.pts; }
+    else if (COUNT_MISSING && !subOf(a, st) && new Date(a.due + 'T23:59:00') < new Date()) tt += a.pts;
+  });
+  return tt ? pc(sc, tt) : null;
+};
+const secAvg = sid => {
+  const as = asOf(sid), v = rosterOf(sid).map(st => avgOf(as, st)).filter(x => x !== null);
+  return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null;
+};
+
+/* ----- grading window ----- */
+document.body.insertAdjacentHTML('beforeend', `<div class="modal" id="gmod" onclick="if(event.target===this)closeG()"><div class="mbox" style="width:min(640px,100%);max-height:90vh">
+  <div class="mhd"><b id="g-h"></b><button class="btn ghost" onclick="closeG()">✕</button></div>
+  <div class="mbody" id="g-b"></div>
+  <div style="padding:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px">
+    <div class="cc" style="flex-wrap:wrap"><label class="cc" style="font-weight:600">Score <input class="search" id="g-s" type="number" min="0" step="0.5" style="width:90px"><span id="g-max"></span></label>
+      <button class="btn ghost" id="g-sug" onclick="useSug()">Use suggested</button></div>
+    <textarea class="search" id="g-c" rows="2" placeholder="Comment for the student (optional)" style="resize:vertical"></textarea>
+    <div class="ctrl" style="margin:0"><button class="btn ghost" onclick="closeG()">Cancel</button><button class="btn" id="g-save" onclick="saveG()">Save grade</button></div>
+  </div></div></div>`);
+addEventListener('keydown', e => { if (e.key === 'Escape') closeG(); });
+let GG = null;
+const closeG = () => $('#gmod').classList.remove('open');
+const useSug = () => { $('#g-s').value = GG.sug; };
+const openG = (aid, stid) => {
+  const {a, sc} = findA(aid), st = rosterOf(sc.id).find(x => x.id == stid), sub = subOf(a, st), g = grOf(a, st), ro = !!a.past;
+  GG = {a, st, sug:a.mode == 'online' ? sugg(a, sub) : null};
+  $('#g-h').textContent = `${st.n} • ${st.id}`;
+  $('#g-b').innerHTML = `<h2 class="atitle">${esc(a.t)}</h2><div class="ameta"><span class="chip n">${sc.name}</span>${a.type} • ${a.pts} pts • Submitted ${fts(sub.at)}${ro ? ' ' + chipH('x', 'Past term, read-only') : ''}</div>` + (a.mode == 'file'
+    ? `<p class="afull">The student submitted a file:</p>${fileChip({n:sub.file.n, s:0})}<small style="opacity:.65">Demo file: real files will open here once the backend is ready.</small>`
+    : a.qs.map((q, i) => { const an = sub.ans[i]; return `<div class="vq"><b>Q${i + 1}. ${esc(q.q)}</b><small>${QN[q.t]} • ${q.pts} pts</small>${q.t == 'mc'
+        ? `<div class="${an == q.a ? 'ok' : ''}">${an == q.a ? '✓' : '✗'} ${esc(q.o[an] ?? '—')}</div>${an == q.a ? '' : `<small>Correct answer: ${esc(q.o[q.a])}</small>`}`
+        : `<div>${esc(an)}</div>`}</div>`; }).join('')
+      + `<small style="display:block;opacity:.65;margin-top:8px">Multiple choice is auto-checked (suggested ${GG.sug} / ${a.pts}). Please check short answers and paragraphs yourself.</small>`);
+  $('#g-s').value = g ? g.s : ''; $('#g-s').max = a.pts; $('#g-max').textContent = '/ ' + a.pts; $('#g-c').value = g ? g.c : '';
+  ['g-s', 'g-c'].forEach(id => $('#' + id).disabled = ro);
+  $('#g-save').style.display = ro ? 'none' : '';
+  $('#g-sug').style.display = GG.sug === null || ro ? 'none' : '';
+  $('#gmod').classList.add('open');
+};
+const saveG = () => {
+  const v = $('#g-s').value, s = +v;
+  if (v === '' || isNaN(s) || s < 0 || s > GG.a.pts) return toast(`Enter a score from 0 to ${GG.a.pts}`);
+  (GR[GG.a.id] = GR[GG.a.id] || {})[GG.st.id] = {s, c:$('#g-c').value.trim(), at:Date.now()};
+  saveGR(); closeG(); route(); toast('Grade saved ✅');
+};
+
+/* ----- state ----- */
+let GT = curId(), GA = {}, GV = 'asg', SF = 'todo', SS = '', SA = '';
+const setGT = v => { GT = v; SS = ''; SA = ''; SF = v == curId() ? 'todo' : 'all'; route(); };
+
+/* ----- section page ----- */
+const gBody = sid => {
+  const as = [...asOf(sid)].sort((x, y) => x.due < y.due ? -1 : 1);
+  if (!as.some(x => x.id == GA[sid])) GA[sid] = as[0] ? as[0].id : '';
+  const a = as.find(x => x.id == GA[sid]);
+  if (!a) return `<p class="empty">No assignments in this section yet.</p><button class="btn" onclick="location.hash='#tsec/${sid}'">Go to Task Management</button>`;
+  const late = new Date(a.due + 'T23:59:00') < new Date();
+  const rows = rosterOf(sid).map(st => ({st, sub:subOf(a, st), gr:grOf(a, st)}));
+  const done = rows.filter(r => r.gr), n = rows.filter(r => r.sub).length;
+  const avg = done.length ? Math.round(done.reduce((t, r) => t + pc(r.gr.s, a.pts), 0) / done.length) : null;
+  return `<div style="margin-top:12px"><label class="filter" style="margin:0;justify-content:flex-start">Assignment <select onchange="pickGA('${sid}',this.value)">${
+      as.map(x => `<option value="${x.id}" ${x.id == a.id ? 'selected' : ''}>${esc(x.t)}</option>`).join('')}</select></label></div>
+    <div class="cc" style="flex-wrap:wrap;margin:12px 0">${chipH('n', `📥 Submitted ${n}/${rows.length}`)}${chipH('f', `⏳ To grade ${n - done.length}`)}${chipH('a', `✅ Graded ${done.length}`)}${avg === null ? '' : chipH('n', `Average ${avg}%`)}</div>
+    <div class="list" style="max-height:60vh">${tbl(['Name', 'ID', 'Status', 'Score', ''], rows.map(r => {
+      const g = r.gr, p = g ? pc(g.s, a.pts) : 0;
+      const score = g ? `${g.s} / ${a.pts} (${p}%) ${p >= 75 ? '✅' : '❌'}` : (!r.sub && late ? `0 / ${a.pts} (0%) ❌` : '—');
+      return `<tr><td data-l="Name"><b>${esc(r.st.n)}</b></td><td data-l="ID">${r.st.id}</td>
+        <td data-l="Status">${!r.sub ? chipH('x', late ? 'Missing' : 'Not yet') : g ? chipH('a', 'Graded') : chipH('f', 'To grade')}</td><td data-l="Score">${score}</td>
+        <td data-l="">${r.sub ? `<button class="btn ${g ? 'ghost' : ''}" onclick="openG('${a.id}','${r.st.id}')">${g ? 'Review' : 'Grade'}</button>` : ''}</td></tr>`;
+    }), 'No students found.')}</div>`;
+};
+const avgBody = sid => {
+  const as = asOf(sid), rows = rosterOf(sid).map(st => ({st, avg:avgOf(as, st), n:as.filter(a => grOf(a, st)).length}));
+  const sa = secAvg(sid), g = rows.filter(r => r.avg !== null).length;
+  return `<div class="cc" style="flex-wrap:wrap;margin:12px 0">${chipH('n', `Section average ${sa === null ? '—' : sa + '%'}`)}${chipH('a', `✅ ${g}/${rows.length} students with graded outputs`)}</div>
+    <div class="warn">ℹ️ The output average only counts the outputs graded on ACADEX. It is <b>not</b> the official final grade. Official grades are released by the school.</div>
+    <div class="list" style="max-height:60vh;margin-top:10px">${tbl(['Name', 'ID', 'Graded outputs', 'Output average', 'Level'], rows.map(r =>
+      `<tr><td data-l="Name"><b>${esc(r.st.n)}</b></td><td data-l="ID">${r.st.id}</td><td data-l="Graded outputs">${r.n} / ${as.length}</td>
+       <td data-l="Output average">${r.avg === null ? '—' : r.avg + '%'}</td><td data-l="Level">${r.avg === null ? '—' : r.avg >= 75 ? chipH('a', '75% and up') : chipH('f', 'Below 75%')}</td></tr>`), 'No students found.')}</div>`;
+};
+const pickGA = (sid, v) => { GA[sid] = v; $('#gbody').innerHTML = gBody(sid); };
+const setGV = (sid, k) => {
+  GV = k; document.querySelectorAll('.gvtab').forEach(b => b.classList.toggle('on', b.dataset.k == k));
+  $('#gbody').innerHTML = k == 'avg' ? avgBody(sid) : gBody(sid);
+};
+
+/* ----- submissions tab (filters: status, section, assignment) ----- */
+const subList = () => secsFor(GT).filter(sc => !SS || sc.id == SS).flatMap(sc => asOf(sc.id).filter(a => !SA || a.id == SA)
+  .flatMap(a => rosterOf(sc.id).map(st => ({sc, a, st, sub:subOf(a, st), gr:grOf(a, st)})).filter(x => x.sub))).sort((x, y) => y.sub.at - x.sub.at);
+const subFil = () => {
+  const secs = secsFor(GT), as = secs.filter(sc => !SS || sc.id == SS).flatMap(sc => asOf(sc.id).map(a => ({a, sc})));
+  return `<div class="fgrid" style="margin:10px 0"><label>Section<select class="search" onchange="setSS(this.value)"><option value="">All sections</option>${
+      secs.map(sc => `<option value="${sc.id}" ${sc.id == SS ? 'selected' : ''}>${sc.name} • ${esc(sc.subject)}</option>`).join('')}</select></label>
+    <label>Assignment<select class="search" onchange="setSA(this.value)"><option value="">All assignments</option>${
+      as.map(({a, sc}) => `<option value="${a.id}" ${a.id == SA ? 'selected' : ''}>${esc(a.t)}${SS ? '' : ' (' + sc.name + ')'}</option>`).join('')}</select></label></div>`;
+};
+const subsHTML = () => {
+  const all = subList().filter(x => SF == 'all' || (SF == 'todo' ? !x.gr : !!x.gr)), shown = all.slice(0, 60);
+  return shown.length ? `<small style="opacity:.65">${all.length} submission${all.length == 1 ? '' : 's'}</small>` + shown.map(({sc, a, st, sub, gr}) =>
+    `<div class="row clk" onclick="openG('${a.id}','${st.id}')"><div>${esc(st.n)}<small>${st.id} • ${esc(a.t)} • ${sc.name}</small><small>Submitted ${fts(sub.at)}</small></div>${
+      gr ? chipH('a', `${gr.s}/${a.pts}`) : chipH('f', 'To grade')}</div>`).join('')
+    + (all.length > 60 ? '<small style="text-align:center;opacity:.65">Showing the 60 newest</small>' : '') : '<p class="empty">Nothing here 🎉</p>';
+};
+const refreshSub = () => { $('#subfil').innerHTML = subFil(); $('#sublist').innerHTML = subsHTML(); };
+const setSS = v => { SS = v; if (SA && v && !asOf(v).some(a => a.id == SA)) SA = ''; refreshSub(); };
+const setSA = v => { SA = v; refreshSub(); };
+const setSF = k => { SF = k; document.querySelectorAll('.sftab').forEach(b => b.classList.toggle('on', b.dataset.k == k)); $('#sublist').innerHTML = subsHTML(); };
+
+Object.assign(V, {
+  grades: () => {
+    const cur = GT == curId(), secs = secsFor(GT);
+    const tab = (k, l) => `<button class="tab sftab ${SF == k ? 'on' : ''}" data-k="${k}" onclick="setSF('${k}')">${l}</button>`;
+    const list = secs.map(sc => {
+      const as = asOf(sc.id), ros = rosterOf(sc.id), av = secAvg(sc.id);
+      const tg = cur ? as.reduce((n, a) => n + ros.filter(st => subOf(a, st) && !grOf(a, st)).length, 0) : 0;
+      return `<div class="row clk" onclick="location.hash='#gsec/${sc.id}'"><div>${sc.ico} ${sc.name}<small>${esc(sc.subject)} • ${sc.students} students</small><small>Output average: ${av === null ? '—' : av + '%'}</small></div>${
+        tg ? chipH('f', `${tg} to grade`) : chipH('x', cur ? 'All graded' : 'View')}</div>`;
+    }).join('') || '<p class="empty">No sections assigned in this term.</p>';
+    return `<div class="page"><h1 class="ttl">Grades</h1><div class="cols">
+      <div class="panel"><div class="hd"><h2 style="margin:0">My Sections</h2><label class="filter" style="margin:0">School Year &amp; Term <select onchange="setGT(this.value)">${
+        terms.map(t => `<option value="${t.id}" ${t.id == GT ? 'selected' : ''}>${t.label}</option>`).join('')}</select></label></div>
+        <div class="list" style="max-height:none;margin-top:12px">${list}</div></div>
+      <div class="panel"><h2>Submissions</h2><div class="tabs" style="justify-content:flex-start">${tab('todo', 'To grade')}${tab('done', 'Graded')}${tab('all', 'All')}</div>
+        <div id="subfil">${subFil()}</div><div class="list" id="sublist">${subsHTML()}</div></div>
+    </div></div>`;
+  },
+  gsec: sid => {
+    const sc = anySec(sid), tab = (k, l) => `<button class="tab gvtab ${GV == k ? 'on' : ''}" data-k="${k}" onclick="setGV('${sid}','${k}')">${l}</button>`;
+    return `<div class="page"><button class="btn ghost back" onclick="history.back()">← Back</button>
+      <div class="panel"><div class="hd"><h2 style="font-size:1.4rem;margin:0">${sc.ico} ${sc.name} • ${esc(sc.subject)}</h2>${isPast(sid) ? chipH('x', 'Past term • read-only') : chipH('a', 'Current term')}</div>
+        <div class="tabs" style="justify-content:flex-start;margin-top:12px">${tab('asg', 'By assignment')}${tab('avg', 'Output averages')}</div>
+        <div id="gbody">${GV == 'avg' ? avgBody(sid) : gBody(sid)}</div></div></div>`;
+  }
+});
+GUIDES.splice(4, 0, ['📊', 'How do I grade my students?', ['Open Grades in the cabinet. Use School Year & Term to look at previous terms.', 'Tap a section to see its students (name and ID), then pick an assignment.', 'Tap Grade next to a student who submitted, check their work, type the score and an optional comment, then Save grade.', 'Use the Submissions tab to grade across all your sections, and filter by section or assignment to pick what to grade first.', 'The Output averages tab shows each student\'s average of the outputs graded here. It is not the official final grade.']]);
+
 /* NEXT BLOCKS GO ABOVE THIS LINE */
 
-
-GUIDES.splice(1, 0,
-  ['📝', 'How do I give an assignment?', ['Open Task Management and pick a section.', 'Tap + New under Assignments.', 'Fill in the title, type, deadline and instructions.', 'Upload a file, or choose Build on the website and add questions (multiple choice, short answer, paragraph).', 'Tap Save. Tap an assignment any time to view, edit or delete it.']],
-  ['📚', 'How do I upload a lesson?', ['Open a section and tap + New under Lessons.', 'Add a title and an optional description.', 'Upload a PDF, PowerPoint or other file, or paste a YouTube link.', 'Tap Save.']]);
 route(); // always the last line

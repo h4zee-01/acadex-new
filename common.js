@@ -1,3 +1,17 @@
+/* ---------- LOGIN GUARD (demo: Supabase will do the real check) ---------- */
+const getSession = () => {
+  try { const s = JSON.parse(localStorage.getItem('acadex_session') || 'null'); return s && s.exp > Date.now() ? s : null; } catch (e) { return null; }
+};
+const SESSION = getSession(), NEED = document.body.dataset.role;
+// 🔒 SECURITY START (guard) ------------------------------------------------
+// To turn security back ON: delete the DEV BYPASS line below, then delete the lines that say /* and */ around this part.
+/*
+if (NEED && (!SESSION || SESSION.role !== NEED)) location.replace('login-page.html');   // wrong role or not logged in
+else document.body.hidden = false;
+*/
+// 🔒 SECURITY END ----------------------------------------------------------
+document.body.hidden = false;   // ⚠️ DEV BYPASS: delete this line when the guard is back
+
 /* ===== common.js: shared by the student, teacher (and later admin) pages ===== */
 const $ = s => document.querySelector(s);
 const toast = m => {
@@ -456,4 +470,9 @@ function route() {
   $('#cabinet').classList.remove('open');
   if (typeof onRoute === 'function') onRoute(page); // each dashboard adds its own cabinet buttons here
 }
+
 addEventListener('hashchange', route);
+
+/* ---------- LOG OUT ---------- */
+const logout = () => { localStorage.removeItem('acadex_session'); location.replace('login-page.html'); };
+mb[4].onclick = () => { if (confirm('Log out of ACADEX?')) logout(); };

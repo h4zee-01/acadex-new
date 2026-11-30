@@ -494,6 +494,9 @@ function onRoute(page) {
   nav(cards[3], page === 'grades', '📊', 'Grades', 'Check your marks', '#grades');
   paint();
 }
+// Grades page notice
+const gf = V.grades;
+V.grades = (...a) => gf(...a).replace('<div class="ggrid">', '<div class="warn">ℹ️ These grades are averages of the outputs graded on ACADEX only. Your official grades are released by the school.</div><div class="ggrid">');
 route(); // always the last line
 
 

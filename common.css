@@ -411,3 +411,23 @@ html.fs-l{font-size:18px}
 .vq{padding:10px 12px;background:var(--soft);border-radius:12px;margin-top:8px}
 .vq small{display:block;opacity:.7}
 .vq .ok{color:var(--head,var(--blue));font-weight:700}
+
+/* ---------- Login page ---------- */
+.lgwrap{height:100%;overflow-y:auto;display:grid;place-items:center;padding:20px}
+.lgcard{width:min(900px,100%);display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 20px 50px rgba(30,64,175,.18);animation:rise .7s var(--ease) both}
+.lghero{background:linear-gradient(135deg,var(--blue),var(--deep));color:#fff;padding:48px 32px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.lglogo{font-weight:800;letter-spacing:.14em;font-size:1.1rem;opacity:.9}
+.lghero h1{font-size:clamp(1.6rem,3vw,2.2rem)}
+.lghero p{opacity:.85;line-height:1.5}
+.lgform{padding:36px 32px;display:flex;flex-direction:column;gap:12px}
+.lgform h2{font-size:1.5rem;color:var(--head,var(--blue))}
+.lgsub{opacity:.7;margin-top:-6px}
+.lgform .tabs .tab{flex:1;min-width:0;padding:9px 6px;font-size:.85rem}
+.lgf{display:flex;flex-direction:column;gap:6px;font-size:.85rem;font-weight:600}
+.pw{display:flex;gap:8px}
+.pw .search{flex:1;min-width:0}
+.lrem{display:flex;align-items:center;gap:8px;font-size:.85rem}
+.lgbtn{width:100%;padding:12px}
+.lgnote{font-size:.78rem;opacity:.65;line-height:1.5}
+.lgdemo{background:var(--soft);border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:.78rem;line-height:1.7}
+@media(max-width:700px){.lgcard{grid-template-columns:1fr}.lghero{padding:28px 24px}.lgform{padding:24px 20px}}

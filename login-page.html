@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ACADEX • Login</title>
+<link rel="stylesheet" href="common.css">
+<script src="login-page.js" defer></script>
+</head>
+<body>
+<main class="lgwrap">
+  <section class="lgcard">
+    <div class="lghero">
+      <div class="lglogo">ACADEX</div>
+      <h1>Learning, organized.</h1>
+      <p>Tasks, schedules, grades and announcements, all in one place.</p>
+    </div>
+    <form class="lgform" id="lf">
+      <h2>Welcome back 👋</h2>
+      <p class="lgsub" id="lsub">Sign in to your student dashboard</p>
+      <div class="tabs" id="rt">
+        <button type="button" class="tab on" data-r="student">🎓 Student</button>
+        <button type="button" class="tab" data-r="teacher">👩‍🏫 Teacher</button>
+        <button type="button" class="tab" data-r="admin">🛡️ Admin</button>
+      </div>
+      <label class="lgf"><span id="llab">Student ID or email</span><input class="search" id="lid" autocomplete="username" required></label>
+      <label class="lgf">Password
+        <span class="pw"><input class="search" id="lpw" type="password" autocomplete="current-password" required><button type="button" class="btn ghost" id="lshow">Show</button></span></label>
+      <label class="lrem"><input type="checkbox" id="lrm"> Remember me</label>
+      <div class="warn" id="lerr"></div>
+      <button class="btn lgbtn" type="submit">Log in</button>
+      <p class="lgnote">No account yet? Accounts are created by your school admin. Forgot your password? Please ask your school admin.</p>
+      <div class="lgdemo"><b>Demo accounts</b> (for testing only)<br>
+        🎓 2025-00123 / student123<br>👩‍🏫 T-2025-014 / teacher123<br>🛡️ admin / admin123</div>
+    </form>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+</body>
+</html>
