@@ -431,3 +431,8 @@ html.fs-l{font-size:18px}
 .lgnote{font-size:.78rem;opacity:.65;line-height:1.5}
 .lgdemo{background:var(--soft);border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:.78rem;line-height:1.7}
 @media(max-width:700px){.lgcard{grid-template-columns:1fr}.lghero{padding:28px 24px}.lgform{padding:24px 20px}}
+
+/* ---------- Admin: compact cabinet (6 buttons) ---------- */
+.cabinet.dense{gap:8px}
+.cabinet.dense .card{padding:10px 14px}
+.cabinet.dense .card .ico{width:40px;height:40px}

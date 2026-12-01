@@ -93,7 +93,7 @@ const announcements = [
   {cat:'general', t:'Foundation Week Is Coming!', by:'Admin Office', d:'4 days ago', img:ph('🎉', '#60a5fa', '#1d4ed8'),
    x:'Get ready for games, performances and fun activities for everyone. Watch this space for the full program and the schedule of events.'}
 ];
-try { announcements.unshift(...JSON.parse(localStorage.getItem('acadex_ann_teacher') || '[]')); } catch (e) {}  
+try { announcements.unshift(...JSON.parse(localStorage.getItem('acadex_ann_admin') || '[]')); } catch (e) {}
 const aList = cat => announcements.map((a, i) => [a, i]).filter(([a]) => a.cat == cat).map(([a, i]) =>
   `<div class="anc" onclick="openA(${i})">${a.img ? `<img src="${a.img}" alt="">` : '<span class="noimg">📄</span>'}
     <div><h4>${a.t}</h4><p>${a.x}</p><div class="ameta"><span class="chip ${tagCls[a.cat]}">${tagName[a.cat]}</span>${a.d}</div></div></div>`).join('')
