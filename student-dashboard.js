@@ -1,4 +1,6 @@
-/* ---------- DATA (edit these!) ---------- */
+
+
+  /* ---------- DATA (edit these!) ---------- */
   // due = days from today (negative = already passed)
   const mk = (n, type, due, desc, st) => ({n, type, due, given: due - 7, st: st || 'active',
     desc: desc || 'Read the instructions carefully, answer all items, and submit before the deadline.'});
@@ -350,7 +352,6 @@ const terms = [  // finished OR released = true  →  totals are shown, otherwis
   {id:'25-2', label:'SY 2025–2026 • 2nd Term', finished:true,  released:true},
   {id:'26-1', label:'SY 2026–2027 • 1st Term', finished:false, released:false, cur:true}
 ];
-terms.splice(0, terms.length, ...DB.terms.map(t => ({id:t.id, label:t.label, finished:t.finished, released:!!DB.release[t.id], cur:!!t.cur})));  // now follows the admin's settings
 const pts = {Quiz:40, Activity:20, Project:100, Essay:50, Report:50}; // total points per type
 const hs = str => [...str].reduce((a, c) => a + c.charCodeAt(0), 0);
 let GT = '26-1', GS = subjects[0].id;
