@@ -446,7 +446,7 @@ Object.assign(V, {
 
   about: () => `<div class="page pgs"><button class="btn ghost back" onclick="history.back()">← Back</button>
     <section class="abhero"><h1>About ACADEX</h1><p>${ABOUT.tag}</p></section>
-    <div class="warn">📝 Placeholder content: this page will tell our research journey and why we built ACADEX.</div>
+    <div class="warn">📝 Placeholder content: this page will tell our research journey and why we built ACADEX. Sample texts only! This is just for demo.</div>
     <div class="panel"><h2>What is ACADEX?</h2><p style="line-height:1.6">${ABOUT.intro}</p></div>
     <div class="cols">
       <div class="panel"><h2>🔍 Our Research Journey</h2><div class="tl">${ABOUT.journey.map(([t, d]) => `<div><b>${t}</b>${d}</div>`).join('')}</div></div>

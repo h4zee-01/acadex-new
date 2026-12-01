@@ -1,2 +1,1 @@
-# acadex-new
-research project
+# acadex-demo

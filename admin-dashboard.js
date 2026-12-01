@@ -143,5 +143,407 @@ function onRoute(page) {
   });
 }
 
+/* ---------- TEACHER ASSIGNMENTS ---------- */
+const pl = n => n == 1 ? '' : 's';
+const chipH = (c, t) => `<span class="chip ${c}">${t}</span>`;
+const subCount = s => s.subjects.filter(sub => DB.assigns.some(a => a.sec == s.id && a.subject == sub)).length;
+let TQ = '';   // teacher search text
+
+const secList = () => DB.sections.map(s => {
+  const n = subCount(s);
+  return `<div class="row clk" onclick="location.hash='#assignsec/${s.id}'"><div>${s.ico} ${esc(s.name)}<small>Grade ${s.grade} • ${nStudents(s.id)} students</small>
+    <small>🎓 Adviser: ${s.adviser ? esc(tName(s.adviser)) : '—'}</small></div>${chipH(n == s.subjects.length && n ? 'a' : 'f', `${n}/${s.subjects.length} subjects`)}</div>`;
+}).join('') || '<p class="empty">No sections yet. Tap + New.</p>';
+
+const teachList = () => DB.teachers.filter(t => t.active !== false && t.name.toLowerCase().includes(TQ.toLowerCase())).map(t => {
+  const n = tSections(t.id).length, subs = DB.assigns.filter(a => a.teacher == t.id).length;
+  return `<div class="row clk" onclick="openTeacher('${t.id}')"><div>${esc(t.name)}<small>${esc(t.dept)} • ${subs} subject${pl(subs)}</small></div>
+    <div class="cc" style="flex-wrap:wrap;justify-content:flex-end">${advises(t.id).length ? chipH('f', 'Adviser') : ''}${t.absent ? chipH('x', 'Absent') : ''}${chipH(n > MAXSEC ? 'f' : n ? 'a' : 'x', `${n} section${pl(n)}`)}</div></div>`;
+}).join('') || '<p class="empty">No teachers found.</p>';
+const refreshLists = () => { if ($('#seclist')) { $('#seclist').innerHTML = secList(); $('#tlist').innerHTML = teachList(); } };
+
+/* ----- section editor ----- */
+const subRows = s => s.subjects.map((sub, i) => {
+  const a = DB.assigns.find(x => x.sec == s.id && x.subject == sub);
+  return `<div class="row" style="flex-wrap:wrap"><div style="min-width:120px"><b>${esc(sub)}</b>${a ? '' : '<small>⚠️ No teacher yet</small>'}</div>
+    <div class="cc"><select class="search" style="width:170px" onchange="setTeacher('${s.id}',${i},this.value)"><option value="">— Unassigned —</option>${
+      DB.teachers.filter(t => t.active !== false).map(t => `<option value="${t.id}" ${a && a.teacher == t.id ? 'selected' : ''}>${esc(t.name)}${t.absent ? ' (absent)' : ''}</option>`).join('')}</select>
+    <button class="btn ghost" onclick="delSub('${s.id}',${i})" aria-label="Remove subject">✕</button></div></div>`;
+}).join('') || '<p class="empty">No subjects yet. Add one below ⬇️</p>';
+
+const setTeacher = (sid, i, tid) => {
+  const s = secById(sid), sub = s.subjects[i];
+  DB.assigns = DB.assigns.filter(a => !(a.sec == sid && a.subject == sub));
+  if (tid) {
+    DB.assigns.push({teacher:tid, sec:sid, subject:sub}); logA(`Assigned ${tName(tid)} to ${s.name} • ${sub}`);
+    const n = tSections(tid).length; toast(n > MAXSEC ? `⚠️ ${tName(tid)} now has ${n} sections` : 'Saved ✅');
+  } else { logA(`Unassigned the teacher of ${s.name} • ${sub}`); toast('Teacher removed'); }
+  saveDB(); $('#subl').innerHTML = subRows(s);
+};
+const addSub = sid => {
+  const s = secById(sid), v = $('#newsub').value.trim();
+  if (!v) return toast('Type a subject name ✍️');
+  if (s.subjects.some(x => x.toLowerCase() == v.toLowerCase())) return toast('That subject is already in this section');
+  s.subjects.push(v); logA(`Added the subject ${v} to ${s.name}`); saveDB(); $('#newsub').value = ''; $('#subl').innerHTML = subRows(s);
+};
+const delSub = (sid, i) => {
+  const s = secById(sid), sub = s.subjects[i];
+  if (!confirm(`Remove "${sub}" from ${s.name}?`)) return;
+  DB.assigns = DB.assigns.filter(a => !(a.sec == sid && a.subject == sub)); s.subjects.splice(i, 1);
+  logA(`Removed the subject ${sub} from ${s.name}`); saveDB(); $('#subl').innerHTML = subRows(s);
+};
+const secEdit = (sid, k, v) => {
+  const s = secById(sid);
+  if (k == 'name' && !String(v).trim()) return toast('The name cannot be empty');
+  if (k == 'grade' && !(v >= 7 && v <= 12)) return toast('Grade level must be 7 to 12');
+  s[k] = typeof v == 'string' ? v.trim() : v; logA(`Edited the section ${s.name} (${k})`); saveDB(); toast('Saved ✅');
+};
+const setAdviser = (sid, tid) => {
+  const s = secById(sid); s.adviser = tid;
+  logA(tid ? `Made ${tName(tid)} the adviser of ${s.name}` : `Removed the adviser of ${s.name}`); saveDB(); toast('Saved ✅');
+};
+const newSec = () => {
+  const id = 's' + Date.now();
+  DB.sections.push({id, name:'New Section', grade:11, ico:'🏫', adviser:'', subjects:[]}); logA('Created a new section'); saveDB();
+  location.hash = '#assignsec/' + id;
+};
+const delSec = sid => {
+  const s = secById(sid);
+  if (nStudents(sid)) return toast('This section still has students. Move them first (Accounts).');
+  if (!confirm(`Delete the section ${s.name}?`)) return;
+  DB.assigns = DB.assigns.filter(a => a.sec != sid); DB.sections = DB.sections.filter(x => x.id != sid);
+  logA(`Deleted the section ${s.name}`); saveDB(); location.hash = '#assign';
+};
+
+/* ----- teacher window ----- */
+document.body.insertAdjacentHTML('beforeend', `<div class="modal" id="tmod" onclick="if(event.target===this)closeTeacher()"><div class="mbox">
+  <div class="mhd"><b id="t-h"></b><button class="btn ghost" onclick="closeTeacher()">✕</button></div><div class="mbody" id="t-b"></div></div></div>`);
+addEventListener('keydown', e => { if (e.key === 'Escape') closeTeacher(); });
+let TID2 = '';
+const closeTeacher = () => $('#tmod').classList.remove('open');
+const openTeacher = id => { TID2 = id; drawTeacher(); $('#tmod').classList.add('open'); };
+const fillSubs = () => {
+  const s = secById($('#a-sec').value), free = s ? s.subjects.filter(sub => !DB.assigns.some(a => a.sec == s.id && a.subject == sub)) : [];
+  $('#a-sub').innerHTML = free.map(sub => `<option>${esc(sub)}</option>`).join('') || '<option value="">All subjects are assigned</option>';
+};
+const drawTeacher = () => {
+  const t = tById(TID2), mine = DB.assigns.map((a, k) => [a, k]).filter(([a]) => a.teacher == t.id), adv = advises(t.id), n = tSections(t.id).length;
+  $('#t-h').innerHTML = `${esc(t.name)} ${adv.length ? chipH('f', 'Adviser') : ''}`;
+  $('#t-b').innerHTML = `<div class="cc" style="flex-wrap:wrap;margin:6px 0 12px">${chipH(n > MAXSEC ? 'f' : 'n', `${n} section${pl(n)}`)}${chipH('n', `${mine.length} subject${pl(mine.length)}`)}${t.absent ? chipH('x', 'Absent today') : ''}</div>
+    ${adv.length ? `<div class="row" style="margin-bottom:8px"><span>🎓 Adviser of</span><b>${adv.map(id => esc(secById(id).name)).join(', ')}</b></div>` : ''}
+    ${n > MAXSEC ? `<div class="warn">⚠️ More than ${MAXSEC} sections. This teacher may be overloaded.</div>` : ''}
+    <div class="list" style="max-height:none">${mine.map(([a, k]) => `<div class="row"><div>${esc(secById(a.sec).name)}<small>${esc(a.subject)}</small></div>
+      <button class="btn ghost" onclick="unassign(${k})" aria-label="Unassign">✕</button></div>`).join('') || '<p class="empty">No subjects assigned yet.</p>'}</div>
+    <b style="display:block;margin:14px 0 6px">+ Assign to a subject</b>
+    <div class="fgrid"><select class="search" id="a-sec" onchange="fillSubs()">${DB.sections.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select><select class="search" id="a-sub"></select></div>
+    <button class="btn" style="margin-top:10px" onclick="addAssign()">Assign</button>
+    <small style="display:block;opacity:.65;margin-top:8px">Only subjects without a teacher are listed. To change a subject's teacher, use the section page.</small>`;
+  fillSubs();
+};
+const addAssign = () => {
+  const sid = $('#a-sec').value, sub = $('#a-sub').value;
+  if (!sub) return toast('Nothing left to assign in that section');
+  DB.assigns.push({teacher:TID2, sec:sid, subject:sub}); logA(`Assigned ${tName(TID2)} to ${secById(sid).name} • ${sub}`); saveDB();
+  const n = tSections(TID2).length; drawTeacher(); refreshLists(); toast(n > MAXSEC ? `⚠️ ${tName(TID2)} now has ${n} sections` : 'Assigned ✅');
+};
+const unassign = k => {
+  const a = DB.assigns[k]; logA(`Unassigned ${tName(a.teacher)} from ${secById(a.sec).name} • ${a.subject}`);
+  DB.assigns.splice(k, 1); saveDB(); drawTeacher(); refreshLists(); toast('Unassigned');
+};
+
+Object.assign(V, {
+  assign: () => `<div class="page"><h1 class="ttl">Teacher Assignments</h1><div class="cols">
+    <div class="panel"><div class="hd"><h2 style="margin:0">Sections</h2><button class="btn" onclick="newSec()">+ New</button></div>
+      <div class="list" id="seclist" style="margin-top:12px;max-height:520px">${secList()}</div></div>
+    <div class="panel"><h2>Teachers</h2><input class="search" placeholder="🔍 Search teacher name" value="${esc(TQ)}" oninput="TQ=this.value;$('#tlist').innerHTML=teachList()" style="margin-bottom:10px">
+      <div class="list" id="tlist" style="max-height:480px">${teachList()}</div></div>
+  </div></div>`,
+
+  assignsec: id => {
+    const s = secById(id);
+    if (!s) return V.assign();
+    return `<div class="page"><button class="btn ghost back" onclick="history.back()">← Back</button><div class="cols">
+      <div class="panel"><h2 style="font-size:1.4rem">${s.ico} Section details</h2>
+        <div class="fgrid" style="margin-bottom:10px">
+          <label>Name<input class="search" value="${esc(s.name)}" onchange="secEdit('${s.id}','name',this.value)"></label>
+          <label>Grade level<input class="search" type="number" min="7" max="12" value="${s.grade}" onchange="secEdit('${s.id}','grade',+this.value)"></label>
+          <label>Icon<input class="search" value="${esc(s.ico)}" maxlength="2" onchange="secEdit('${s.id}','ico',this.value)"></label></div>
+        <label class="lgf">🎓 Adviser<select class="search" onchange="setAdviser('${s.id}',this.value)"><option value="">— No adviser —</option>${
+          DB.teachers.filter(t => t.active !== false).map(t => `<option value="${t.id}" ${t.id == s.adviser ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
+        <small style="display:block;opacity:.65;margin:6px 0 12px">Students will see an <b>Adviser</b> tag next to this teacher.</small>
+        <div class="row"><span>Students</span><b>${nStudents(s.id)}</b></div>
+        <button class="btn ghost" style="margin-top:12px" onclick="delSec('${s.id}')">🗑️ Delete section</button></div>
+      <div class="panel"><h2>Subjects &amp; teachers</h2><div class="list" id="subl" style="max-height:none">${subRows(s)}</div>
+        <div class="cc" style="margin-top:12px"><input class="search" id="newsub" placeholder="New subject name" maxlength="40"><button class="btn" onclick="addSub('${s.id}')">+ Add</button></div>
+        <small style="display:block;opacity:.65;margin-top:8px">Changes save automatically.</small></div>
+    </div></div>`;
+  }
+});
+GUIDES.splice(1, 0, ['🧑‍🏫', 'How do I assign teachers to sections?', ['Open Teacher Assignments in the cabinet.', 'Tap a section to pick its adviser, add or remove subjects, and choose the teacher of each subject. Changes save automatically.', 'Or tap a teacher to see all their subjects, assign them to new ones, or unassign them.', 'Watch for the warnings: a subject without a teacher, or a teacher with too many sections.']]);
+
+/* ---------- SCHOOL OVERVIEW ---------- */
+const tbl = (head, rows, empty) => rows.length
+  ? `<table class="tbl"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>` : `<p class="empty">${empty}</p>`;
+const stat = (n, l, i) => `<div class="stat"><div><b>${n}</b><span>${l}</span></div><i>${i}</i></div>`;
+const fmtT = t => new Date(t).toLocaleString('en-US', {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+const ORD = {1:'1st', 2:'2nd', 3:'3rd', 4:'4th'};
+const termById = id => DB.terms.find(t => t.id == id);
+const termKey = t => (+t.id.slice(0, 2)) * 10 + (+t.id.slice(-1));
+
+const secTable = () => tbl(['Section', 'Grade', 'Students', 'Adviser', 'Teachers', 'Subjects'], DB.sections.map(s => {
+  const nt = new Set(DB.assigns.filter(a => a.sec == s.id).map(a => a.teacher)).size, n = subCount(s);
+  return `<tr class="clk" onclick="location.hash='#assignsec/${s.id}'"><td data-l="Section"><b>${s.ico} ${esc(s.name)}</b></td><td data-l="Grade">${s.grade}</td>
+    <td data-l="Students">${nStudents(s.id)}</td><td data-l="Adviser">${s.adviser ? esc(tName(s.adviser)) : '—'}</td><td data-l="Teachers">${nt}</td>
+    <td data-l="Subjects">${chipH(n == s.subjects.length && n ? 'a' : 'f', `${n}/${s.subjects.length}`)}</td></tr>`;
+}), 'No sections yet.');
+
+const tchTable = () => tbl(['Name', 'Department', 'Sections', 'Subjects', 'Status'],
+  DB.teachers.filter(t => t.active !== false).sort((a, b) => a.name.localeCompare(b.name)).map(t => {
+    const n = tSections(t.id).length;
+    return `<tr class="clk" onclick="openTeacher('${t.id}')"><td data-l="Name"><div class="av"><b>${esc(t.name)}</b>${advises(t.id).length ? ' ' + chipH('f', 'Adviser') : ''}</div></td>
+      <td data-l="Department">${esc(t.dept)}</td><td data-l="Sections">${chipH(n > MAXSEC ? 'f' : n ? 'n' : 'x', n)}</td>
+      <td data-l="Subjects">${DB.assigns.filter(a => a.teacher == t.id).length}</td><td data-l="Status">${t.absent ? chipH('x', 'Absent') : chipH('a', 'Present')}</td></tr>`;
+  }), 'No teachers yet.');
+
+/* ----- school years & terms ----- */
+const termRows = () => [...DB.terms].reverse().map(t => `<div class="row" style="flex-wrap:wrap"><div style="min-width:150px"><b>${esc(t.label)}</b><small>${t.cur ? 'Current term' : t.finished ? 'Finished' : 'Not current'}</small></div>
+  <div class="cc" style="flex-wrap:wrap;justify-content:flex-end">
+    ${t.cur ? chipH('a', 'Current') : `<button class="btn ghost" onclick="setCur('${t.id}')">Make current</button>`}
+    <span class="cc" style="gap:6px;font-size:.8rem;font-weight:600">Finished<label class="sw"><input type="checkbox" ${t.finished ? 'checked' : ''} onchange="setFin('${t.id}',this.checked)"><span></span></label></span>
+    <span class="cc" style="gap:6px;font-size:.8rem;font-weight:600">Averages visible<label class="sw"><input type="checkbox" ${DB.release[t.id] ? 'checked' : ''} onchange="setRel('${t.id}',this.checked)"><span></span></label></span>
+  </div></div>`).join('');
+const redrawTerms = () => { $('#termlist').innerHTML = termRows(); };
+const setCur = id => { DB.terms.forEach(t => t.cur = t.id == id); logA(`Set ${termById(id).label} as the current term`); saveDB(); redrawTerms(); toast('Current term updated ✅'); };
+const setFin = (id, v) => { termById(id).finished = v; logA(`Marked ${termById(id).label} as ${v ? 'finished' : 'not finished'}`); saveDB(); toast('Saved ✅'); };
+const setRel = (id, v) => {
+  DB.release[id] = v; logA(`${v ? 'Showed' : 'Hid'} the output averages of ${termById(id).label} to students`); saveDB();
+  toast(v ? 'Students can now see the output averages 👁️' : 'Output averages hidden from students');
+};
+const addTerm = () => {
+  const y = +$('#ty').value, k = $('#tk').value;
+  if (!(y >= 2020 && y <= 2099)) return toast('Please enter a valid school year');
+  const id = `${String(y).slice(2)}-${k}`;
+  if (termById(id)) return toast('That term already exists');
+  DB.terms.push({id, label:`SY ${y}–${y + 1} • ${ORD[k]} Term`, finished:false}); DB.release[id] = false;
+  DB.terms.sort((a, b) => termKey(a) - termKey(b)); logA(`Added the term SY ${y}–${y + 1} • ${ORD[k]} Term`); saveDB(); redrawTerms(); toast('Term added ✅');
+};
+
+const logRows = () => DB.audit.slice(0, 40).map(a => `<div class="row"><div>${esc(a.what)}<small>${esc(a.who)} • ${fmtT(a.t)}</small></div></div>`).join('')
+  || '<p class="empty">No activity yet. The changes you make will show up here.</p>';
+
+Object.assign(V, {
+  overview: () => {
+    const act = DB.students.filter(s => s.active !== false).length, adv = new Set(DB.sections.map(s => s.adviser).filter(Boolean)).size;
+    return `<div class="page pgs"><h1 class="ttl">School Overview</h1>
+      <div class="panel"><h2>School at a glance</h2><div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+        ${stat(DB.sections.length, 'Sections', '🏫')}${stat(act, 'Students', '👩‍🎓')}${stat(DB.teachers.filter(t => t.active !== false).length, 'Teachers', '🧑‍🏫')}
+        ${stat(adv, 'Advisers', '🎓')}${stat(unassigned().length, 'Subjects without a teacher', '⚠️')}</div></div>
+      <div class="panel"><h2>🏫 Sections</h2><div class="list" style="max-height:none">${secTable()}</div></div>
+      <div class="panel"><h2>🧑‍🏫 Teachers</h2><div class="list" style="max-height:none">${tchTable()}</div></div>
+      <div class="cols">
+        <div class="panel"><h2>🗓️ School Years &amp; Terms</h2>
+          <div class="warn">ℹ️ "Averages visible" only decides if students can see their <b>output averages</b> on ACADEX. Official grades are released by the school, not by this website.</div>
+          <div class="list" id="termlist" style="max-height:340px;margin-top:10px">${termRows()}</div>
+          <b style="display:block;margin:14px 0 6px">+ Add a term</b>
+          <div class="fgrid"><label>School year starts<input class="search" id="ty" type="number" min="2020" max="2099" value="${new Date().getFullYear()}"></label>
+            <label>Term<select class="search" id="tk">${[1, 2, 3, 4].map(k => `<option value="${k}">${ORD[k]} Term</option>`).join('')}</select></label></div>
+          <button class="btn" style="margin-top:10px" onclick="addTerm()">Add term</button></div>
+        <div class="panel"><h2>📝 Activity Log</h2><div class="list" style="max-height:480px">${logRows()}</div></div>
+      </div></div>`;
+  }
+});
+GUIDES.splice(2, 0, ['🏫', 'What is in the School Overview?', ['School at a glance shows how many sections, students, teachers and advisers there are, and how many subjects still have no teacher.', 'The Sections and Teachers tables list everyone. Tap a row to open it.', 'School Years & Terms lets you set the current term, mark it finished, and choose if students can see their output averages. Official grades are released by the school.', 'The Activity Log shows who changed what and when.']]);
+
+/* ---------- SCHEDULES ---------- */
+const DS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+const SV = {tab:'cls', by:'sec', sec:(DB.sections[0] || {}).id || '', tid:(DB.teachers[0] || {}).id || '', kind:'exam'};
+const PMn = () => DB.periods.map(pMin);
+const EMn = k => DB.examPeriods[k].map(pMin);
+const slotAt = (sec, d, p) => DB.sched.find(e => e.sec == sec && e.day == d && e.slot == p);
+const exAt = (kind, sec, d, p) => DB.exams.find(x => x.kind == kind && x.sec == sec && x.day == d && x.slot == p);
+const busyT = (tid, d, p, exSec) => DB.sched.find(e => e.day == d && e.slot == p && e.sec != exSec && teacherOf(e.sec, e.subject) == tid);
+const busyR = (room, d, p, exSec) => DB.sched.find(e => e.day == d && e.slot == p && e.sec != exSec && e.room == room);
+const busyP = (tid, kind, d, p, ex) => {   // why a proctor can't take this exam slot ('' = free)
+  const m = EMn(kind)[p], o = DB.exams.find(x => x !== ex && x.proctor == tid && x.day == d && overlap(EMn(x.kind)[x.slot], m));
+  if (o) return 'proctoring ' + secName(o.sec);
+  const c = DB.sched.find(e => e.day == d && teacherOf(e.sec, e.subject) == tid && overlap(PMn()[e.slot], m));
+  return c ? 'teaching ' + secName(c.sec) : '';
+};
+const busyXR = (room, kind, d, p, ex) => DB.exams.find(x => x !== ex && x.room == room && x.day == d && overlap(EMn(x.kind)[x.slot], EMn(kind)[p]));
+
+/* ----- grid cells ----- */
+const tmL = s => s.replace(' to ', '–');
+const cell = (sec, d, p) => {
+  const e = slotAt(sec, d, p), tm = tmL(DB.periods[p]);
+  if (!e) return `<div class="slot vac" onclick="editSlot('${sec}',${d},${p})"><span><small class="tm">${tm}</small>＋ Vacant</span></div>`;
+  const tid = teacherOf(sec, e.subject), bad = !tid || busyT(tid, d, p, sec) || busyR(e.room, d, p, sec);
+  return `<div class="slot ${bad ? 'bad' : ''}" onclick="editSlot('${sec}',${d},${p})"><div class="tm">${tm}</div><b>${esc(e.subject)}</b>
+    <small>${tid ? esc(tName(tid)) : '⚠️ No teacher'}</small><small>🚪 ${esc(e.room)}</small></div>`;
+};
+const tcell = (tid, d, p) => {
+  const e = DB.sched.find(x => x.day == d && x.slot == p && teacherOf(x.sec, x.subject) == tid), tm = tmL(DB.periods[p]);
+  return e ? `<div class="slot" style="cursor:default"><div class="tm">${tm}</div><b>${esc(e.subject)}</b><small>${esc(secName(e.sec))}</small><small>🚪 ${esc(e.room)}</small></div>`
+    : `<div class="slot vac" style="cursor:default"><span><small class="tm">${tm}</small>Free</span></div>`;
+};
+const xcell = (kind, sec, d, p) => {
+  const x = exAt(kind, sec, d, p), tm = tmL(DB.examPeriods[kind][p]);
+  if (!x) return `<div class="slot vac" onclick="editEx('${kind}','${sec}',${d},${p})"><span><small class="tm">${tm}</small>＋ Vacant</span></div>`;
+  const bad = !x.proctor || busyP(x.proctor, kind, d, p, x) || busyXR(x.room, kind, d, p, x);
+  return `<div class="slot ${bad ? 'bad' : ''}" onclick="editEx('${kind}','${sec}',${d},${p})"><div class="tm">${tm}</div><b>${esc(x.subject)}</b>
+    <small>👁️ ${x.proctor ? esc(tName(x.proctor)) : '⚠️ No proctor'}</small><small>🚪 ${esc(x.room)}</small></div>`;
+};
+const weekHTML = (n, fn) => `<div class="sweek">${DAYN.map((dn, d) => `<div class="sday"><h4>${dn}</h4>${Array.from({length:n}, (_, p) => fn(d, p)).join('')}</div>`).join('')}</div>`;
+
+/* ----- conflict checks ----- */
+const issues = () => {
+  const out = [], pm = PMn(), em = {exam:EMn('exam'), summ:EMn('summ')}, grp = {};
+  DB.sched.forEach(e => {
+    const tid = teacherOf(e.sec, e.subject), fix = ['cls', e.sec, e.day, e.slot];
+    if (!tid) out.push({ico:'👤', msg:`${secName(e.sec)} • ${e.subject} (${DAYN[e.day]}, ${DB.periods[e.slot]}) has no teacher assigned`, fix});
+    else (grp[`t|${tid}|${e.day}|${e.slot}`] = grp[`t|${tid}|${e.day}|${e.slot}`] || []).push(e);
+    (grp[`r|${e.room}|${e.day}|${e.slot}`] = grp[`r|${e.room}|${e.day}|${e.slot}`] || []).push(e);
+  });
+  Object.entries(grp).forEach(([k, arr]) => {
+    if (arr.length < 2) return;
+    const [ty, who, d, p] = k.split('|'), names = arr.map(e => secName(e.sec)).join(', ');
+    out.push({ico:ty == 't' ? '🧑‍🏫' : '🚪', fix:['cls', arr[0].sec, +d, +p],
+      msg:ty == 't' ? `${tName(who)} is teaching ${arr.length} sections at once (${names}) on ${DAYN[d]}, ${DB.periods[p]}` : `Room ${who} is used by ${arr.length} sections at once (${names}) on ${DAYN[d]}, ${DB.periods[p]}`});
+  });
+  DB.exams.forEach((x, i) => {
+    const m = em[x.kind][x.slot], when = `${x.kind == 'exam' ? 'Exam' : 'Summative'} • ${secName(x.sec)} • ${DAYN[x.day]} ${DB.examPeriods[x.kind][x.slot]}`, fix = ['exm', x.kind, x.sec, x.day, x.slot];
+    if (!x.proctor) out.push({ico:'👁️', msg:`${when}: no proctor assigned`, fix});
+    else {
+      const o = DB.exams.find((y, j) => j != i && y.proctor == x.proctor && y.day == x.day && overlap(em[y.kind][y.slot], m));
+      if (o && i < DB.exams.indexOf(o)) out.push({ico:'👁️', msg:`${tName(x.proctor)} proctors ${secName(x.sec)} and ${secName(o.sec)} at the same time (${DAYN[x.day]} ${DB.examPeriods[x.kind][x.slot]})`, fix});
+      const c = DB.sched.find(e => e.day == x.day && teacherOf(e.sec, e.subject) == x.proctor && overlap(pm[e.slot], m));
+      if (c) out.push({ico:'👁️', msg:`${tName(x.proctor)} proctors ${when} but is teaching ${secName(c.sec)} then`, fix});
+    }
+    const r = DB.exams.find((y, j) => j != i && y.room == x.room && y.day == x.day && overlap(em[y.kind][y.slot], m));
+    if (r && i < DB.exams.indexOf(r)) out.push({ico:'🚪', msg:`Room ${x.room} is used by ${secName(x.sec)} and ${secName(r.sec)} at the same time (${DAYN[x.day]})`, fix});
+  });
+  return out;
+};
+const openFix = f => {
+  if (f[0] == 'cls') { SV.tab = 'cls'; SV.by = 'sec'; SV.sec = f[1]; rerender(); editSlot(f[1], f[2], f[3]); }
+  else { SV.tab = 'exm'; SV.kind = f[1]; SV.sec = f[2]; rerender(); editEx(f[1], f[2], f[3], f[4]); }
+};
+
+/* ----- the page ----- */
+const schAll = () => {
+  if (!secById(SV.sec)) SV.sec = (DB.sections[0] || {}).id || '';
+  const iss = issues(), tb = (k, l) => `<button class="tab ${SV.tab == k ? 'on' : ''}" onclick="setSV('tab','${k}')">${l}</button>`;
+  const secSel = `<label class="filter" style="margin:0">Section <select onchange="setSV('sec',this.value)">${DB.sections.map(s => `<option value="${s.id}" ${s.id == SV.sec ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>`;
+  let body = '';
+  if (SV.tab == 'cls') {
+    const bt = (k, l) => `<button class="tab ${SV.by == k ? 'on' : ''}" onclick="setSV('by','${k}')">${l}</button>`, vac = DB.periods.length * 5 - DB.sched.filter(e => e.sec == SV.sec).length;
+    const tchSel = `<label class="filter" style="margin:0">Teacher <select onchange="setSV('tid',this.value)">${DB.teachers.filter(t => t.active !== false).map(t => `<option value="${t.id}" ${t.id == SV.tid ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>`;
+    body = `<div class="hd" style="margin:12px 0"><div class="tabs">${bt('sec', 'By section')}${bt('tch', 'By teacher')}</div>${SV.by == 'sec' ? secSel : tchSel}</div>
+      <div class="cc" style="flex-wrap:wrap;margin-bottom:10px">${SV.by == 'sec' ? chipH(vac ? 'f' : 'a', `${vac} vacant slot${pl(vac)}`) + '<small style="opacity:.65">Tap a slot to edit it. Dashed slots are vacant.</small>'
+        : '<small style="opacity:.65">The teacher\'s week. Dashed slots are free time. To change classes, use By section.</small>'}</div>
+      ${weekHTML(DB.periods.length, SV.by == 'sec' ? (d, p) => cell(SV.sec, d, p) : (d, p) => tcell(SV.tid, d, p))}`;
+  } else if (SV.tab == 'exm') {
+    const kt = (k, l) => `<button class="tab ${SV.kind == k ? 'on' : ''}" onclick="setSV('kind','${k}')">${l}</button>`;
+    const nx = DB.examPeriods[SV.kind].length, vx = nx * 5 - DB.exams.filter(x => x.kind == SV.kind && x.sec == SV.sec).length;
+    body = `<div class="hd" style="margin:12px 0"><div class="tabs">${kt('exam', 'Exams')}${kt('summ', 'Summative Tests')}</div>${secSel}</div>
+      <div class="cc" style="flex-wrap:wrap;margin-bottom:10px">${chipH(vx ? 'f' : 'a', `${vx} vacant slot${pl(vx)}`)}<small style="opacity:.65">Tap a slot to set the subject, room and proctor.</small></div>
+      ${weekHTML(nx, (d, p) => xcell(SV.kind, SV.sec, d, p))}`;
+  } else {
+    const vacs = DB.sections.map(s => {
+      const list = []; for (let d = 0; d < 5; d++) for (let p = 0; p < DB.periods.length; p++) if (!slotAt(s.id, d, p)) list.push(`${DS[d]} ${DB.periods[p].split(' to ')[0]}`);
+      const ex = ['exam', 'summ'].map(k => DB.examPeriods[k].length * 5 - DB.exams.filter(x => x.kind == k && x.sec == s.id).length);
+      return `<div class="row clk" onclick="SV.tab='cls';SV.by='sec';SV.sec='${s.id}';rerender()"><div>${s.ico} ${esc(s.name)}<small>${list.length ? `${list.length} vacant class slot${pl(list.length)}: ${list.slice(0, 6).join(', ')}${list.length > 6 ? '…' : ''}` : 'No vacant class slots'}</small>
+        <small>Exams: ${ex[0]} vacant • Summative: ${ex[1]} vacant</small></div>${chipH(list.length ? 'f' : 'a', list.length || '✓')}</div>`;
+    }).join('');
+    body = `<b style="display:block;margin:14px 0 6px">⚠️ Conflicts (${iss.length})</b>
+      <div class="list" style="max-height:340px">${iss.map(i => `<div class="row"><div>${i.ico} ${esc(i.msg)}</div><button class="btn ghost" onclick='openFix(${JSON.stringify(i.fix)})'>Fix</button></div>`).join('') || '<p class="empty">No conflicts 🎉</p>'}</div>
+      <b style="display:block;margin:14px 0 6px">🕳️ Vacant time slots</b><div class="list" style="max-height:none">${vacs}</div>`;
+  }
+  return `<div class="tabs" style="justify-content:flex-start">${tb('cls', '📚 Classes')}${tb('exm', '📝 Exams &amp; Summative')}${tb('iss', `⚠️ Issues${iss.length ? ` (${iss.length})` : ''}`)}</div>${body}`;
+};
+const rerender = () => { const b = $('#schbody'); if (b) b.innerHTML = schAll(); };
+const setSV = (k, v) => { SV[k] = v; rerender(); };
+
+/* ----- class slot editor ----- */
+document.body.insertAdjacentHTML('beforeend', `
+<div class="modal" id="slotmod" onclick="if(event.target===this)closeSlot()"><div class="mbox">
+  <div class="mhd"><b id="sl-h"></b><button class="btn ghost" onclick="closeSlot()">✕</button></div><div class="mbody" id="sl-b"></div></div></div>
+<div class="modal" id="exmod" onclick="if(event.target===this)closeEx()"><div class="mbox">
+  <div class="mhd"><b id="ex-h"></b><button class="btn ghost" onclick="closeEx()">✕</button></div><div class="mbody" id="ex-b"></div></div></div>`);
+addEventListener('keydown', e => { if (e.key === 'Escape') { closeSlot(); closeEx(); } });
+let SL = null, XL = null;
+const closeSlot = () => $('#slotmod').classList.remove('open');
+const closeEx = () => $('#exmod').classList.remove('open');
+const warnH = t => `<div class="warn">${t}</div>`;
+const editSlot = (sec, d, p) => {
+  const e = slotAt(sec, d, p);
+  SL = {sec, d, p, subject:e ? e.subject : '', room:e ? e.room : (DB.rooms.find(r => !busyR(r, d, p, sec)) || '')};
+  drawSlot(); $('#slotmod').classList.add('open');
+};
+const drawSlot = () => {
+  const {sec, d, p} = SL, s = secById(sec), tid = SL.subject ? teacherOf(sec, SL.subject) : '';
+  const tb = tid && busyT(tid, d, p, sec), rb = SL.room && busyR(SL.room, d, p, sec);
+  $('#sl-h').textContent = `${s.name} • ${DAYN[d]} • ${DB.periods[p]}`;
+  $('#sl-b').innerHTML = `<label class="lgf">Subject<select class="search" onchange="SL.subject=this.value;drawSlot()"><option value="">— Vacant (no class) —</option>${s.subjects.map(sub => {
+      const t = teacherOf(sec, sub), b = t && busyT(t, d, p, sec);
+      return `<option value="${esc(sub)}" ${sub == SL.subject ? 'selected' : ''} ${b ? 'disabled' : ''}>${esc(sub)}${b ? ' (teacher busy)' : ''}${t ? '' : ' (no teacher)'}</option>`; }).join('')}</select></label>
+    <div class="row" style="margin-top:10px"><span>Teacher</span><b>${SL.subject ? (tid ? esc(tName(tid)) : '—') : '—'}</b></div>
+    ${SL.subject && !tid ? warnH('⚠️ This subject has no teacher yet. Assign one in Teacher Assignments.') : ''}
+    ${tb ? warnH(`⚠️ ${esc(tName(tid))} is already teaching ${esc(secName(tb.sec))} at this time.`) : ''}
+    <label class="lgf" style="margin-top:10px">Room<select class="search" onchange="SL.room=this.value;drawSlot()">${DB.rooms.map(r => {
+      const b = busyR(r, d, p, sec); return `<option ${r == SL.room ? 'selected' : ''} ${b ? 'disabled' : ''}>${esc(r)}${b ? ' (in use)' : ''}</option>`; }).join('')}</select></label>
+    ${rb ? warnH(`⚠️ Room ${esc(SL.room)} is already used by ${esc(secName(rb.sec))} at this time.`) : ''}
+    <div class="ctrl" style="margin:14px 0 4px"><button class="btn ghost" onclick="closeSlot()">Cancel</button><button class="btn" onclick="saveSlot()">${SL.subject ? 'Save' : 'Clear slot'}</button></div>`;
+};
+const saveSlot = () => {
+  const {sec, d, p} = SL, old = slotAt(sec, d, p), when = `${DAYN[d]} ${DB.periods[p]}`;
+  if (!SL.subject) { if (old) { DB.sched.splice(DB.sched.indexOf(old), 1); logA(`Cleared ${secName(sec)} on ${when}`); } }
+  else {
+    const tid = teacherOf(sec, SL.subject);
+    if (tid && busyT(tid, d, p, sec)) return toast('That teacher is already teaching another section then');
+    if (!SL.room) return toast('Please choose a room');
+    if (busyR(SL.room, d, p, sec)) return toast('That room is already in use then');
+    if (old) Object.assign(old, {subject:SL.subject, room:SL.room}); else DB.sched.push({sec, day:d, slot:p, subject:SL.subject, room:SL.room});
+    logA(`Scheduled ${secName(sec)} • ${SL.subject} on ${when} (room ${SL.room})`);
+  }
+  saveDB(); closeSlot(); rerender(); toast('Saved ✅');
+};
+
+/* ----- exam & summative editor (with proctor) ----- */
+const editEx = (kind, sec, d, p) => {
+  const x = exAt(kind, sec, d, p), s = secById(sec);
+  XL = {kind, sec, d, p, old:x, subject:x ? x.subject : (s.subjects[0] || ''), proctor:x ? x.proctor : '', room:x ? x.room : (DB.rooms.find(r => !busyXR(r, kind, d, p, null)) || '')};
+  drawEx(); $('#exmod').classList.add('open');
+};
+const drawEx = () => {
+  const {kind, sec, d, p, old} = XL, s = secById(sec), pr = XL.proctor ? busyP(XL.proctor, kind, d, p, old) : '', rb = XL.room && busyXR(XL.room, kind, d, p, old);
+  $('#ex-h').textContent = `${kind == 'exam' ? 'Exam' : 'Summative'} • ${s.name} • ${DAYN[d]} • ${DB.examPeriods[kind][p]}`;
+  $('#ex-b').innerHTML = `<label class="lgf">Subject<select class="search" onchange="XL.subject=this.value">${s.subjects.map(sub => `<option value="${esc(sub)}" ${sub == XL.subject ? 'selected' : ''}>${esc(sub)}</option>`).join('')}</select></label>
+    <label class="lgf" style="margin-top:10px">Room<select class="search" onchange="XL.room=this.value;drawEx()">${DB.rooms.map(r => {
+      const b = busyXR(r, kind, d, p, old); return `<option ${r == XL.room ? 'selected' : ''} ${b ? 'disabled' : ''}>${esc(r)}${b ? ' (in use)' : ''}</option>`; }).join('')}</select></label>
+    ${rb ? warnH(`⚠️ Room ${esc(XL.room)} is already used by ${esc(secName(rb.sec))} then.`) : ''}
+    <label class="lgf" style="margin-top:10px">👁️ Proctor<select class="search" onchange="XL.proctor=this.value;drawEx()"><option value="">— No proctor yet —</option>${DB.teachers.filter(t => t.active !== false).map(t => {
+      const why = busyP(t.id, kind, d, p, old);
+      return `<option value="${t.id}" ${t.id == XL.proctor ? 'selected' : ''} ${why ? 'disabled' : ''}>${esc(t.name)}${why ? ` (busy: ${why})` : ''}${t.absent ? ' (absent today)' : ''}</option>`; }).join('')}</select></label>
+    ${pr ? warnH(`⚠️ ${esc(tName(XL.proctor))} is busy then (${esc(pr)}).`) : ''}
+    <div class="ctrl" style="margin:14px 0 4px">${old ? '<button class="btn ghost" onclick="clearEx()">🗑️ Remove</button>' : ''}<button class="btn ghost" onclick="closeEx()">Cancel</button><button class="btn" onclick="saveEx()">Save</button></div>`;
+};
+const saveEx = () => {
+  const {kind, sec, d, p, old} = XL, when = `${kind == 'exam' ? 'exam' : 'summative test'} of ${secName(sec)} on ${DAYN[d]} ${DB.examPeriods[kind][p]}`;
+  if (!XL.room) return toast('Please choose a room');
+  if (busyXR(XL.room, kind, d, p, old)) return toast('That room is already in use then');
+  if (XL.proctor && busyP(XL.proctor, kind, d, p, old)) return toast('That proctor is busy then');
+  const v = {kind, sec, day:d, slot:p, subject:XL.subject, room:XL.room, proctor:XL.proctor};
+  if (old) Object.assign(old, v); else DB.exams.push(v);
+  logA(`Set the ${when}: ${XL.subject}, room ${XL.room}, proctor ${XL.proctor ? tName(XL.proctor) : 'none yet'}`); saveDB(); closeEx(); rerender(); toast('Saved ✅');
+};
+const clearEx = () => {
+  const {old, kind, sec, d, p} = XL; DB.exams.splice(DB.exams.indexOf(old), 1);
+  logA(`Removed the ${kind == 'exam' ? 'exam' : 'summative test'} slot of ${secName(sec)} on ${DAYN[d]} ${DB.examPeriods[kind][p]}`); saveDB(); closeEx(); rerender(); toast('Removed');
+};
+
+Object.assign(V, {schedule: () => `<div class="page pgs"><h1 class="ttl">Schedules</h1><div class="panel" id="schbody">${schAll()}</div></div>`});
+GUIDES.splice(3, 0, ['📅', 'How do I edit the schedules?', ['Open Schedules in the cabinet. Classes shows one section\'s week (or one teacher\'s week with By teacher).', 'Tap a slot to choose the subject and room. The teacher comes from Teacher Assignments. Teachers and rooms that are already busy then are greyed out.', 'Dashed slots are vacant. Exams & Summative works the same way and also lets you choose the proctor.', 'The Issues tab lists conflicts (double-booked teachers, rooms or proctors) with a Fix button, and all vacant time slots.']]);
+
 /* NEXT BLOCKS GO ABOVE THIS LINE */
+
 route(); // always the last line
