@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ACADEX</title>
+<link rel="stylesheet" href="common.css">
+<script src="common.js" defer ></script>
+<script src="student-dashboard.js" defer></script>
+
+</head>
+<body data-role="student" hidden>
+
+<header class="top">
+  <div class="left">
+    <button class="ibtn burger trig" id="burger" aria-label="Menu"><span></span><span></span><span></span></button>
+    <a class="brand" href="#home">ACADEX</a>
+  </div>
+  <div class="right">
+    <button class="ibtn trig" id="bell" aria-label="Notifications">
+      <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><i class="badge"></i>
+    </button>
+    <button class="ibtn trig" id="mail" aria-label="Inbox">
+      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><i class="badge"></i>
+    </button>
+  </div>
+</header>
+
+<nav class="drop" id="menu">
+  <button>⚙️ Settings</button>
+  <button>📖 Guides</button>
+  <button>📄 Terms of Use</button>
+  <button>ℹ️ About</button>
+  <hr>
+  <button>🚪 Log out</button>
+</nav>
+<div class="drop" id="notif"><p>🔔 No new notifications</p></div>
+<div class="drop" id="inbox"><p>✉️ Your inbox is empty</p></div>
+
+<main class="main" id="view"></main>
+
+<div class="profile">
+  <div class="drop" id="pop">
+    <button>👤 Profile</button>
+    <button>🎨 Customize Website</button>
+  </div>
+  <span class="arrow"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></span>
+  <button class="avatar trig" id="avatar" aria-label="Student profile">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+  </button>
+</div>
+
+<aside class="cabinet" id="cabinet">
+  <button class="handle" id="handle" aria-label="Toggle navigation"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+  <div class="card" id="navTask" style="--i:1"></div>
+  <div class="card" style="--i:2"><div class="ico">📅</div><div><h3>Class &amp; Exam Schedules</h3><p>What's coming up</p></div></div>
+  <div class="card" style="--i:3"><div class="ico">👩‍🏫</div><div><h3>Teacher Availability</h3><p>Find open slots</p></div></div>
+  <div class="card" style="--i:4"><div class="ico">📊</div><div><h3>Grades</h3><p>Check your marks</p></div></div>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+</body>
+</html>
+
+<!--NOTE-->
+
+<!--change file name for css-->
+
+<!--For Teacher availability, add a function where if date changes the schedule for that date should be displayed on the dashboard or table instead of displaying the old one-->
+
+<!--For The rest of the functions, add a button to go back to homepage like a back button-->
+
+<!--For Class Schedule, Exam and Summative schedule, it should connect to teacher availability where if the teacher is assigned for a class it should be also displayed at the teacher dashboard
+on which class were they are assigned. Same with the exam and summative sced where if a teacher has proctorship scheduled it should be displayed in the teacher dashboard, for future updated consider
+
+adding proctorship for the teacher availability dashboard -->
+<!--In academic task management dashboard, users should be able to tap the missed activities, and almost due and there should be a table or a tab where they can see both even if they tap the other
+but if they tap the other one it should only highlight the tapped between the two-->

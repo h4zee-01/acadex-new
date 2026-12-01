@@ -6,7 +6,7 @@ const SESSION = getSession(), NEED = document.body.dataset.role;
 // 🔒 SECURITY START (guard) ------------------------------------------------
 // To turn security back ON: delete the DEV BYPASS line below, then delete the lines that say /* and */ around this part.
 /*
-if (NEED && (!SESSION || SESSION.role !== NEED)) location.replace('login-page.html');   // wrong role or not logged in
+if (NEED && (!SESSION || SESSION.role !== NEED)) location.replace('index.html');   // wrong role or not logged in
 else document.body.hidden = false;
 */
 // 🔒 SECURITY END ----------------------------------------------------------
@@ -474,5 +474,5 @@ function route() {
 addEventListener('hashchange', route);
 
 /* ---------- LOG OUT ---------- */
-const logout = () => { localStorage.removeItem('acadex_session'); location.replace('login-page.html'); };
+const logout = () => { localStorage.removeItem('acadex_session'); location.replace('index.html'); };
 mb[4].onclick = () => { if (confirm('Log out of ACADEX?')) logout(); };

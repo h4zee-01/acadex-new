@@ -1,6 +1,6 @@
 /* ===== login.js: DEMO login (the real login will use Supabase) ===== */
 const $ = s => document.querySelector(s);
-const HOME = {student:'index.html', teacher:'teacher-dashboard.html', admin:'admin-dashboard.html'};
+const HOME = {student:'student-dashboard.html', teacher:'teacher-dashboard.html', admin:'admin-dashboard.html'};
 const ADMIN_READY = true;   // set to true once admin.html exists
 const ROLES = {
   student:{label:'Student ID or email', sub:'Sign in to your student dashboard'},
