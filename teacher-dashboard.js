@@ -1,12 +1,12 @@
 /* ===== teacher.js: teacher dashboard (common.js must load first) ===== */
-const ME = {idLabel:'Employee ID', id:'T-2025-014', name:'Adam Sandler', dept:'ICT Department'};
+const TID = 'T-2025-014';   // later: the logged-in teacher (SESSION.id)
+const ME = {idLabel:'Employee ID', id:TID, name:tById(TID).name, dept:tById(TID).dept};
 
-// sections this teacher is assigned to (later: loaded from Supabase)
-const mySections = [
-  {id:'itmawd', name:'ITMAWD', grade:11, subject:'Programming 6', students:32, ico:'💻'},
-  {id:'ict',    name:'ICT',    grade:11, subject:'Programming 5', students:30, ico:'🖥️'},
-  {id:'stem',   name:'STEM',   grade:12, subject:'Computer Applications', students:28, ico:'🔬'}
-];
+// sections this teacher is assigned to, read from the shared school data (the admin manages it)
+const mySections = tSections(TID).map(id => {
+  const s = secById(id);
+  return {id, name:s.name, grade:s.grade, ico:s.ico, students:nStudents(id), subject:DB.assigns.filter(a => a.teacher == TID && a.sec == id).map(a => a.subject).join(', ')};
+});
 const secRows = () => mySections.map(s => `<div class="row"><div>${s.ico} ${s.name}<small>Grade ${s.grade} • ${s.subject} • ${s.students} students</small></div>
   <button class="btn" onclick="location.hash='#tsec/${s.id}'">Open</button></div>`).join('');
 
@@ -360,14 +360,14 @@ const times = ['7:00 AM to 8:30 AM', '8:30 AM to 10:00 AM', '10:00 AM to 11:30 A
 const examT = {exam:['8:00 AM to 9:30 AM', '10:00 AM to 11:30 AM', '1:00 PM to 2:30 PM'], summ:['7:30 AM to 8:30 AM', '9:00 AM to 10:00 AM']};
 
 // the admin will upload these later. day index 0 = Monday ... 4 = Friday, entries = [time slot, section id, room]
-const CLS = {
+let CLS = {
   0:[[0, 'itmawd', '304'], [1, 'ict', '305'], [3, 'stem', '402']],
   1:[[0, 'ict', '305'], [2, 'itmawd', '304']],
   2:[[1, 'stem', '402'], [2, 'ict', '305'], [3, 'itmawd', '304']],
   3:[[0, 'itmawd', '304'], [3, 'stem', '402']],
   4:[[1, 'itmawd', '304'], [2, 'stem', '402']]
 };
-const PRO = {   // proctoring duty: exam / summative → day → [time slot, section id, room]
+let PRO = {   // proctoring duty: exam / summative → day → [time slot, section id, room]
   exam:{0:[[0, 'stem', '402']], 2:[[1, 'itmawd', '304']], 4:[[2, 'ict', '305']]},
   summ:{1:[[0, 'itmawd', '304']], 3:[[1, 'stem', '402']]}
 };
@@ -384,7 +384,7 @@ let ST = curId();
 const isCur = () => ST == curId();
 const so = () => isCur() ? 0 : 1 + tKey(terms.find(t => t.id == ST)) % 4; // placeholder: older terms show a different week
 
-const examDates = {   // [type, name, start 'YYYY-MM-DD', optional end date] — edit with the real dates!
+let examDates = {   // [type, name, start 'YYYY-MM-DD', optional end date] — edit with the real dates!
   '25-1': [['summ', 'Summative Test 1', '2025-09-18'], ['summ', 'Summative Test 2', '2025-10-23'], ['exam', 'Term Exams', '2025-11-17', '2025-11-19']],
   '25-2': [['summ', 'Summative Test 1', '2026-02-12'], ['summ', 'Summative Test 2', '2026-03-12'], ['exam', 'Term Exams', '2026-04-13', '2026-04-15']],
   '26-1': [['summ', 'Summative Test 1', '2026-12-03'], ['summ', 'Summative Test 2', '2026-12-10'], ['exam', 'Term Exams', '2026-12-14', '2026-12-16']]
@@ -428,12 +428,12 @@ const realToday = () => (new Date().getDay() + 6) % 7;     // Mon = 0 ... Sun = 
 const todayIdx = () => Math.min(realToday(), realToday() > 4 ? 0 : 4);
 const tbl = (head, rows, empty) => rows.length
   ? `<table class="tbl"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>` : `<p class="empty">${empty}</p>`;
-const clsTable = di => tbl(['Subject', 'Section', 'Room', 'Time'],
+let clsTable = di => tbl(['Subject', 'Section', 'Room', 'Time'],
   (CLS[(di + so()) % 5] || []).slice().sort((a, b) => a[0] - b[0]).map(([k, sid, room]) => {
     const s = secOf(sid);
     return `<tr><td data-l="Subject"><b>${esc(s.subject)}</b></td><td data-l="Section">${s.name}</td><td data-l="Room">${room}</td><td data-l="Time">${times[k]}</td></tr>`;
   }), 'No classes on this day 🎉');
-const proTable = (kind, di) => tbl(['Section', 'Subject', 'Room', 'Time'],
+let proTable = (kind, di) => tbl(['Section', 'Subject', 'Room', 'Time'],
   ((PRO[kind] || {})[(di + so()) % 5] || []).slice().sort((a, b) => a[0] - b[0]).map(([k, sid, room]) => {
     const s = secOf(sid);
     return `<tr><td data-l="Section"><b>${s.name}</b></td><td data-l="Subject">${esc(s.subject)}</td><td data-l="Room">${room}</td><td data-l="Time">${examT[kind][k]}</td></tr>`;
@@ -672,6 +672,33 @@ Object.assign(V, {
 });
 GUIDES.splice(4, 0, ['📊', 'How do I grade my students?', ['Open Grades in the cabinet. Use School Year & Term to look at previous terms.', 'Tap a section to see its students (name and ID), then pick an assignment.', 'Tap Grade next to a student who submitted, check their work, type the score and an optional comment, then Save grade.', 'Use the Submissions tab to grade across all your sections, and filter by section or assignment to pick what to grade first.', 'The Output averages tab shows each student\'s average of the outputs graded here. It is not the official final grade.']]);
 
-/* NEXT BLOCKS GO ABOVE THIS LINE */
+/* ---------- CONNECTED TO THE SHARED SCHOOL DATA (the admin manages it) ---------- */
+try{
+  CLS = {}; PRO = {exam:{}, summ:{}};
+  DB.sched.filter(e => teacherOf(e.sec, e.subject) == TID).forEach(e => (CLS[e.day] = CLS[e.day] || []).push([e.slot, e.sec, e.room, e.subject]));
+  DB.exams.filter(x => x.proctor == TID).forEach(x => (PRO[x.kind][x.day] = PRO[x.kind][x.day] || []).push([x.slot, x.sec, x.room, x.subject]));
+  clsTable = di => tbl(['Subject', 'Section', 'Room', 'Time'], (CLS[(di + so()) % 5] || []).slice().sort((a, b) => a[0] - b[0]).map(([k, sid, room, sub]) =>
+    `<tr><td data-l="Subject"><b>${esc(sub)}</b></td><td data-l="Section">${esc(secName(sid))}</td><td data-l="Room">${esc(room)}</td><td data-l="Time">${DB.periods[k]}</td></tr>`), 'No classes on this day 🎉');
+  proTable = (kind, di) => tbl(['Section', 'Subject', 'Room', 'Time'], ((PRO[kind] || {})[(di + so()) % 5] || []).slice().sort((a, b) => a[0] - b[0]).map(([k, sid, room, sub]) =>
+    `<tr><td data-l="Section"><b>${esc(secName(sid))}</b></td><td data-l="Subject">${esc(sub)}</td><td data-l="Room">${esc(room)}</td><td data-l="Time">${DB.examPeriods[kind][k]}</td></tr>`), 'No proctoring duty on this day 🎉');
+
+  examDates = {};
+  DB.events.filter(e => e.type == 'exam' || e.type == 'summ').forEach(e => (examDates[e.term] = examDates[e.term] || []).push([e.type, e.title, e.start, e.end || undefined]));
+
+  // calendar: your assignment deadlines + every school event
+  evMap = () => {
+    const o = {}, add = (k, e) => (o[k] = o[k] || []).push(e);
+    mySections.forEach(s => TD[s.id].as.forEach(a => add(a.due, {t:'t', n:`📝 ${a.t}`, s:`${s.name} • Deadline`})));
+    DB.events.forEach(ev => { for (let d = dObj(ev.start), e = dObj(ev.end || ev.start); d <= e; d.setDate(d.getDate() + 1))
+      add(iso(d), {t:ev.type == 'exam' || ev.type == 'summ' ? 'x' : 't', n:ev.title, s:({exam:'Exam', summ:'Summative Test', event:'School event', holiday:'Holiday'})[ev.type]}); });
+    return o;
+  };
+
+  // Adviser row on the profile
+  const pf = V.profile;
+  V.profile = (...a) => pf(...a).replace('<div class="row"><span>Sections</span>', `${advises(TID).length
+    ? `<div class="row"><span>🎓 Adviser of</span><b>${advises(TID).map(id => esc(secName(id))).join(', ')}</b></div>` : ''}<div class="row"><span>Sections</span>`);
+} catch (e) { console.error('Teacher connect block failed:', e); }
+  /* NEXT BLOCKS GO ABOVE THIS LINE */
 
 route(); // always the last line

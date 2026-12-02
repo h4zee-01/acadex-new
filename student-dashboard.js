@@ -116,7 +116,7 @@
  
   /* ---------- SCHEDULE ---------- */
 const days = ['Monday','Tuesday','Wednesday','Thursday','Friday'];
-const times = ['7:00 AM to 8:30 AM','8:30 AM to 10:00 AM','10:00 AM to 11:30 AM','1:00 PM to 2:30 PM'];
+let times = ['7:00 AM to 8:30 AM','8:30 AM to 10:00 AM','10:00 AM to 11:30 AM','1:00 PM to 2:30 PM'];
 // rooms line up with each section's subj list (same order)
 const rooms = {
   itmawd:['304','304','201','202','Lab 1','Gym'],
@@ -125,7 +125,7 @@ const rooms = {
   stem:  ['402','403','204','Lab 2','Lab 3','Gym'],
   ict:   ['305','306','205','206','Lab 1','Gym']
 };
-const secs = [  // edit sections & subjects here!
+let secs = [  // edit sections & subjects here!
   {id:'itmawd', name:'ITMAWD', grade:11, subj:['Programming 6','Programming 5','English','Mathematics','Science','Physical Education']},
   {id:'humss',  name:'HUMSS',  grade:11, subj:['Creative Writing','Philippine Politics','English','Mathematics','Disciplines & Ideas','Physical Education']},
   {id:'abm',    name:'ABM',    grade:12, subj:['Business Math','Fundamentals of ABM','English','Org & Management','Economics','Physical Education']},
@@ -172,7 +172,7 @@ Object.assign(V, {
 });
 
 /* ---------- EXAM & SUMMATIVE ---------- */
-const examT = {exam:['8:00 AM to 9:30 AM','10:00 AM to 11:30 AM','1:00 PM to 2:30 PM'], summ:['7:30 AM to 8:30 AM','9:00 AM to 10:00 AM']};
+let examT = {exam:['8:00 AM to 9:30 AM','10:00 AM to 11:30 AM','1:00 PM to 2:30 PM'], summ:['7:30 AM to 8:30 AM','9:00 AM to 10:00 AM']};
 const kindName = {exam:'Exams', summ:'Summative Tests'};
 let K = 'exam';
 const exCards = () => secs.filter(s => F === 'all' || s.grade == F).map(s =>
@@ -227,7 +227,7 @@ Object.assign(V, {
 
 /* ---------- TEACHER AVAILABILITY ---------- */
 const slotMin = [[420,510],[510,600],[600,690],[780,870]]; // minutes of the day, same order as `times`
-const teachers = [ // [name, where they can be found, absent? 1 = yes]
+let teachers = [ // [name, where they can be found, absent? 1 = yes]
   ['Adam Sandler','In Faculty',0], ['Stephen Curry','In Faculty',0], ['Gordon Ramsay','In Faculty',1],
   ['Maria Santos','In Library',0], ['John Reyes','In Faculty',0], ['Ana Dela Cruz','In Faculty',0],
   ['Mark Villanueva','In Computer Lab',0], ['Liza Ramos','In Faculty',1]
@@ -241,7 +241,7 @@ const dayIdx = () => (new Date().getDay() + 6) % 7; // Mon = 0 ... Sun = 6
 // in class right now = Not Available, absent = Absent, otherwise Available
 
 
-const tRows = q => {
+let tRows = q => {
   const r = teachers.map((t, i) => [t, i, tStatus(t, i)]).filter(([t]) => t.n.toLowerCase().includes(q.trim().toLowerCase()));
   return r.length ? `<table class="tbl"><thead><tr><th>Name</th><th>Availability</th></tr></thead><tbody>${
     r.map(([t, i, s]) => `<tr><td data-l="Name"><button class="tlink" onclick="openT(${i})">${t.n}</button></td>
@@ -292,7 +292,7 @@ const classTeacher = (si, d, k) => (si + d + k * 2) % NT;
 const proctorOf = (si, kind, d, k) => (si + d * 3 + k * 2 + (kind == 'summ' ? 1 : 0)) % NT;
 
 // a teacher's classes / proctorships on day d, built from the same assignments the tables use
-const tClasses = (i, d) => {
+let tClasses = (i, d) => {
   if (d > 4) return [];
   const out = [];
   secs.forEach((s, si) => times.forEach((t, k) => {
@@ -302,7 +302,7 @@ const tClasses = (i, d) => {
   }));
   return out.sort((x, y) => x.a - y.a);
 };
-const tProct = (i, d) => {
+let tProct = (i, d) => {
   if (d > 4) return [];
   const out = [];
   ['exam', 'summ'].forEach(kind => secs.forEach((s, si) => examT[kind].forEach((t, k) => {
@@ -352,6 +352,7 @@ const terms = [  // finished OR released = true  →  totals are shown, otherwis
   {id:'25-2', label:'SY 2025–2026 • 2nd Term', finished:true,  released:true},
   {id:'26-1', label:'SY 2026–2027 • 1st Term', finished:false, released:false, cur:true}
 ];
+terms.splice(0, terms.length, ...DB.terms.map(t => ({id:t.id, label:t.label, finished:t.finished, released:!!DB.release[t.id], cur:!!t.cur})));  // now follows the admin's settings
 const pts = {Quiz:40, Activity:20, Project:100, Essay:50, Report:50}; // total points per type
 const hs = str => [...str].reduce((a, c) => a + c.charCodeAt(0), 0);
 let GT = '26-1', GS = subjects[0].id;
@@ -413,7 +414,7 @@ const so = () => isCur() ? 0 : 1 + tKey(terms.find(t => t.id == ST)) % 4; // pla
 // live Available/Absent chips only make sense for the current term
 const tc = i => isCur() ? tCell(i) : `<div class="av"><b>${teachers[i].n}</b></div>`;
 
-const slotRows = (s, d) => {
+let slotRows = (s, d) => {
   const di = (days.indexOf(d) + so()) % 5, si = secs.indexOf(s);
   return `<table class="tbl"><thead><tr><th>Subject</th><th>Teacher</th><th>Room</th><th>Time</th></tr></thead><tbody>${
     times.map((t, k) => {
@@ -421,7 +422,7 @@ const slotRows = (s, d) => {
       return `<tr><td data-l="Subject"><b>${s.subj[j]}</b></td><td data-l="Teacher">${tc(classTeacher(si, di, k))}</td><td data-l="Room">${rooms[s.id][j]}</td><td data-l="Time">${t}</td></tr>`;
     }).join('')}</tbody></table>`;
 };
-const exRows = (s, d, kind) => {
+let exRows = (s, d, kind) => {
   const di = (days.indexOf(d) + so()) % 5, si = secs.indexOf(s);
   return `<table class="tbl"><thead><tr><th>Subject</th><th>Proctor</th><th>Room</th><th>Time</th></tr></thead><tbody>${
     examT[kind].map((t, n) => {
@@ -431,7 +432,7 @@ const exRows = (s, d, kind) => {
 };
 
 /* exam & summative dates: [type, name, start 'YYYY-MM-DD', optional end date] — edit with the real dates! */
-const examDates = {
+let examDates = {
   '25-1': [['summ','Summative Test 1','2025-09-18'], ['summ','Summative Test 2','2025-10-23'], ['exam','Term Exams','2025-11-17','2025-11-19']],
   '25-2': [['summ','Summative Test 1','2026-02-12'], ['summ','Summative Test 2','2026-03-12'], ['exam','Term Exams','2026-04-13','2026-04-15']],
   '26-1': [['summ','Summative Test 1','2026-12-03'], ['summ','Summative Test 2','2026-12-10'], ['exam','Term Exams','2026-12-14','2026-12-16']]
@@ -497,6 +498,54 @@ function onRoute(page) {
 // Grades page notice
 const gf = V.grades;
 V.grades = (...a) => gf(...a).replace('<div class="ggrid">', '<div class="warn">ℹ️ These grades are averages of the outputs graded on ACADEX only. Your official grades are released by the school.</div><div class="ggrid">');
+
+/* ---------- CONNECTED TO THE SHARED SCHOOL DATA (the admin manages it) ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+teachers = DB.teachers.filter(t => t.active !== false).map(t => ({id:t.id, n:t.name, loc:'In Faculty', x:t.absent ? 1 : 0}));
+secs = DB.sections.map(s => ({id:s.id, name:s.name, grade:s.grade, subj:s.subjects}));
+times = DB.periods; examT = DB.examPeriods;
+examDates = {};
+DB.events.filter(e => e.type == 'exam' || e.type == 'summ').forEach(e => (examDates[e.term] = examDates[e.term] || []).push([e.type, e.title, e.start, e.end || undefined]));
+const tIdx = id => teachers.findIndex(t => t.id == id);
+const tcs = id => tIdx(id) < 0 ? '<div class="av"><b>—</b><br><small class="loc">Not assigned yet</small></div>' : tc(tIdx(id));
+
+// what each teacher teaches / proctors, read from the admin's schedules
+tClasses = (i, d) => d > 4 ? [] : DB.sched.filter(e => e.day == d && teacherOf(e.sec, e.subject) == teachers[i].id)
+  .map(e => { const [a, b] = pMin(DB.periods[e.slot]); return {t:DB.periods[e.slot], r:e.room, s:secName(e.sec), a, b}; }).sort((x, y) => x.a - y.a);
+tProct = (i, d) => d > 4 ? [] : DB.exams.filter(x => x.day == d && x.proctor == teachers[i].id)
+  .map(x => { const [a, b] = pMin(DB.examPeriods[x.kind][x.slot]); return {t:DB.examPeriods[x.kind][x.slot], r:x.room, s:secName(x.sec), kind:x.kind, a, b}; }).sort((x, y) => x.a - y.a);
+
+// class schedule & exam tables
+slotRows = (s, d) => {
+  const di = (days.indexOf(d) + so()) % 5, L = DB.sched.filter(e => e.sec == s.id && e.day == di).sort((a, b) => a.slot - b.slot);
+  return L.length ? `<table class="tbl"><thead><tr><th>Subject</th><th>Teacher</th><th>Room</th><th>Time</th></tr></thead><tbody>${L.map(e =>
+    `<tr><td data-l="Subject"><b>${esc(e.subject)}</b></td><td data-l="Teacher">${tcs(teacherOf(s.id, e.subject))}</td><td data-l="Room">${esc(e.room)}</td><td data-l="Time">${DB.periods[e.slot]}</td></tr>`).join('')}</tbody></table>`
+    : '<p class="empty">No classes on this day 🎉</p>';
+};
+exRows = (s, d, kind) => {
+  const di = (days.indexOf(d) + so()) % 5, L = DB.exams.filter(x => x.kind == kind && x.sec == s.id && x.day == di).sort((a, b) => a.slot - b.slot);
+  return L.length ? `<table class="tbl"><thead><tr><th>Subject</th><th>Proctor</th><th>Room</th><th>Time</th></tr></thead><tbody>${L.map(x =>
+    `<tr><td data-l="Subject"><b>${esc(x.subject)}</b></td><td data-l="Proctor">${tcs(x.proctor)}</td><td data-l="Room">${esc(x.room)}</td><td data-l="Time">${DB.examPeriods[kind][x.slot]}</td></tr>`).join('')}</tbody></table>`
+    : '<p class="empty">No exams on this day 🎉</p>';
+};
+
+// calendar: your deadlines + every school event
+evMap = () => {
+  const o = {}, add = (k, e) => (o[k] = o[k] || []).push(e);
+  subjects.forEach(s => s.tasks.forEach(t => { const x = new Date(); x.setDate(x.getDate() + t.due); add(iso(x), {t:'t', n:`${s.ico} ${t.n}`, s:`${s.name} • Deadline • ${S(t)}`}); }));
+  DB.events.forEach(ev => { for (let d = dObj(ev.start), e = dObj(ev.end || ev.start); d <= e; d.setDate(d.getDate() + 1))
+    add(iso(d), {t:ev.type == 'exam' || ev.type == 'summ' ? 'x' : 't', n:ev.title, s:({exam:'Exam', summ:'Summative Test', event:'School event', holiday:'Holiday'})[ev.type]}); });
+  return o;
+};
+
+// Adviser tag: on your profile and in the teacher list
+const myAdv = () => { const s = DB.sections.find(x => x.name == student.section); return s ? s.adviser : ''; };
+const pf = V.profile;
+V.profile = (...a) => pf(...a).replace('<div class="row"><span>Year Level</span>', `<div class="row"><span>🎓 Adviser</span><b>${myAdv() ? esc(tName(myAdv())) : '—'}</b></div><div class="row"><span>Year Level</span>`);
+const tr0 = tRows;
+tRows = q => tr0(q).replace(/(<button class="tlink" onclick="openT\((\d+)\)">[^<]*<\/button>)/g,
+  (m, b, i) => b + (teachers[+i] && teachers[+i].id == myAdv() ? ' <span class="chip f">Your adviser</span>' : ''));
+
 route(); // always the last line
 
 
