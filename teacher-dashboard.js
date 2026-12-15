@@ -499,7 +499,7 @@ const isPast = sid => !mySections.some(s => s.id == sid);
 
 // sample students (the ITMAWD list includes the demo student from the student page)
 const RO = {};
-const rosterOf = sid => RO[sid] || (RO[sid] = (() => {
+let rosterOf = sid => RO[sid] || (RO[sid] = (() => {
   const si = allSecs().findIndex(s => s.id == sid), n = anySec(sid).students;
   return Array.from({length:n}, (_, i) => sid == 'itmawd' && i == 0 ? {id:student.id, n:student.name}
     : {id:`2025-${String((si + 1) * 1000 + i + 1).padStart(5, '0')}`, n:`${FN[(i * 7 + si * 3) % FN.length]} ${LN[(i * 5 + si) % LN.length]}`})
@@ -700,5 +700,9 @@ try{
     ? `<div class="row"><span>🎓 Adviser of</span><b>${advises(TID).map(id => esc(secName(id))).join(', ')}</b></div>` : ''}<div class="row"><span>Sections</span>`);
 } catch (e) { console.error('Teacher connect block failed:', e); }
   /* NEXT BLOCKS GO ABOVE THIS LINE */
+
+// student lists now come from Accounts (older terms keep their sample lists)
+const ro0 = rosterOf;
+rosterOf = sid => secById(sid) ? DB.students.filter(s => s.sec == sid && s.active !== false).map(s => ({id:s.id, n:s.name})).sort((a, b) => a.n.localeCompare(b.n)) : ro0(sid);
 
 route(); // always the last line

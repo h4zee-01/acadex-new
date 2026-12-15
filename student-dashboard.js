@@ -546,6 +546,9 @@ const tr0 = tRows;
 tRows = q => tr0(q).replace(/(<button class="tlink" onclick="openT\((\d+)\)">[^<]*<\/button>)/g,
   (m, b, i) => b + (teachers[+i] && teachers[+i].id == myAdv() ? ' <span class="chip f">Your adviser</span>' : ''));
 
+// profile follows Accounts (name and section)
+{ const me = DB.students.find(x => x.id == student.id); if (me) { const sc = secById(me.sec); student.name = me.name; student.section = sc ? sc.name : '—'; student.year = sc ? 'Grade ' + sc.grade : '—'; } }
+
 route(); // always the last line
 
 

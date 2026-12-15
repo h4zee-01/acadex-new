@@ -708,6 +708,125 @@ Object.assign(V, {
 });
 GUIDES.splice(5, 0, ['👩‍🏫', 'How do I mark a teacher absent?', ['Open Teacher Availability in the cabinet.', 'Tap Mark absent next to the teacher, or tap their name to see today\'s classes and proctoring first.', 'Absent teachers show as Absent on the student and teacher pages. The window warns you if they still have classes or proctoring today, so you can change them in Schedules.', 'Tap Mark present when they are back.']]);
 
+/* ---------- ACCOUNTS: students & teachers ---------- */
+const AC = {tab:'stu', q:'', sec:'', st:'active', n:50};   // filters
+let ACID = '';                                              // id being edited ('' = new)
+const nextStuId = () => '2025-' + String(Math.max(0, ...DB.students.map(s => +s.id.split('-')[1] || 0)) + 1).padStart(5, '0');
+const nextTchId = () => 'T-2025-' + String(Math.max(0, ...DB.teachers.map(t => +t.id.split('-')[2] || 0)) + 1).padStart(3, '0');
+const isAct = x => x.active !== false;
+const hit = (x, text) => (text).toLowerCase().includes(AC.q.trim().toLowerCase()) && (AC.st == 'all' || (AC.st == 'active') == isAct(x));
+
+const stuRows = () => {
+  const L = DB.students.filter(s => hit(s, s.name + ' ' + s.id) && (AC.sec == '' || (AC.sec == '-' ? !s.sec : s.sec == AC.sec))).sort((a, b) => a.name.localeCompare(b.name));
+  const act = DB.students.filter(isAct).length, none = DB.students.filter(s => isAct(s) && !s.sec).length;
+  return `<div class="cc" style="flex-wrap:wrap;margin-bottom:10px">${chipH('a', `${act} active`)}${chipH('x', `${DB.students.length - act} inactive`)}${none ? chipH('f', `${none} without a section`) : ''}<small style="opacity:.65">${L.length} shown</small></div>`
+    + tbl(['Name', 'ID', 'Section', 'Status'], L.slice(0, AC.n).map(s => `<tr class="clk" onclick="editStu('${s.id}')"><td data-l="Name"><b>${esc(s.name)}</b></td><td data-l="ID">${s.id}</td>
+      <td data-l="Section">${s.sec ? esc(secName(s.sec)) : chipH('f', 'None')}</td><td data-l="Status">${isAct(s) ? chipH('a', 'Active') : chipH('x', 'Inactive')}</td></tr>`), 'No students found.')
+    + (L.length > AC.n ? `<button class="btn ghost" style="margin-top:10px" onclick="AC.n+=50;drawAc()">Show more</button>` : '');
+};
+const tchRows = () => {
+  const L = DB.teachers.filter(t => hit(t, t.name + ' ' + t.id + ' ' + t.dept)).sort((a, b) => a.name.localeCompare(b.name));
+  return `<div class="cc" style="flex-wrap:wrap;margin-bottom:10px">${chipH('a', `${DB.teachers.filter(isAct).length} active`)}${chipH('x', `${DB.teachers.filter(t => !isAct(t)).length} inactive`)}<small style="opacity:.65">${L.length} shown</small></div>`
+    + tbl(['Name', 'ID', 'Department', 'Sections', 'Status'], L.map(t => `<tr class="clk" onclick="editTch('${t.id}')"><td data-l="Name"><div class="av"><b>${esc(t.name)}</b>${advises(t.id).length ? ' ' + chipH('f', 'Adviser') : ''}</div></td>
+      <td data-l="ID">${t.id}</td><td data-l="Department">${esc(t.dept)}</td><td data-l="Sections">${tSections(t.id).length}</td><td data-l="Status">${isAct(t) ? chipH('a', 'Active') : chipH('x', 'Inactive')}</td></tr>`), 'No teachers found.');
+};
+const drawAc = () => { $('#aclist').innerHTML = AC.tab == 'stu' ? stuRows() : tchRows(); };
+const acHTML = () => {
+  const stu = AC.tab == 'stu', tab = (k, l) => `<button class="tab ${AC.tab == k ? 'on' : ''}" onclick="AC.tab='${k}';AC.n=50;acAll()">${l}</button>`;
+  const so = (v, l) => `<option value="${v}" ${AC.st == v ? 'selected' : ''}>${l}</option>`;
+  return `<div class="hd"><div class="tabs">${tab('stu', '👩‍🎓 Students')}${tab('tch', '🧑‍🏫 Teachers')}</div><button class="btn" onclick="${stu ? 'newStu()' : 'newTch()'}">+ New ${stu ? 'student' : 'teacher'}</button></div>
+    <div class="fgrid" style="margin:12px 0"><input class="search" placeholder="🔍 Search name or ID" value="${esc(AC.q)}" oninput="AC.q=this.value;AC.n=50;drawAc()">
+      ${stu ? `<select class="search" onchange="AC.sec=this.value;AC.n=50;acAll()"><option value="">All sections</option><option value="-" ${AC.sec == '-' ? 'selected' : ''}>No section</option>${
+        DB.sections.map(s => `<option value="${s.id}" ${AC.sec == s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
+      <select class="search" onchange="AC.st=this.value;AC.n=50;acAll()">${so('active', 'Active')}${so('inactive', 'Inactive')}${so('all', 'All')}</select></div>
+    <div id="aclist">${stu ? stuRows() : tchRows()}</div>
+    <div class="warn" style="margin-top:12px">ℹ️ Accounts are deactivated, not deleted, so grades and records are kept. Logins will be created and emailed automatically once the backend is connected.</div>`;
+};
+const acAll = () => { const b = $('#acbody'); if (b) b.innerHTML = acHTML(); };
+
+/* ----- student & teacher windows ----- */
+document.body.insertAdjacentHTML('beforeend', `
+<div class="modal" id="stumod" onclick="if(event.target===this)closeAcM()"><div class="mbox">
+  <div class="mhd"><b id="st-h"></b><button class="btn ghost" onclick="closeAcM()">✕</button></div>
+  <div class="mbody" style="display:flex;flex-direction:column;gap:10px;padding-top:12px">
+    <label class="lgf">Full name<input class="search" id="st-n" maxlength="60"></label>
+    <label class="lgf">Student ID<input class="search" id="st-i" maxlength="20"></label>
+    <label class="lgf">Section<select class="search" id="st-s"></select></label>
+    <label class="cc" style="font-weight:600;justify-content:space-between">Active account<span class="sw"><input type="checkbox" id="st-a"><span></span></span></label>
+    <div class="ctrl" style="margin:6px 0"><button class="btn ghost" id="st-rp" onclick="resetPw()">🔑 Reset password</button><button class="btn ghost" onclick="closeAcM()">Cancel</button><button class="btn" onclick="saveStu()">Save</button></div>
+  </div></div></div>
+<div class="modal" id="tchmod" onclick="if(event.target===this)closeAcM()"><div class="mbox">
+  <div class="mhd"><b id="tc-h"></b><button class="btn ghost" onclick="closeAcM()">✕</button></div>
+  <div class="mbody" style="display:flex;flex-direction:column;gap:10px;padding-top:12px">
+    <label class="lgf">Full name<input class="search" id="tc-n" maxlength="60"></label>
+    <label class="lgf">Employee ID<input class="search" id="tc-i" maxlength="20"></label>
+    <label class="lgf">Department<input class="search" id="tc-d" maxlength="40"></label>
+    <label class="lgf">Email<input class="search" id="tc-e" type="email" maxlength="80"></label>
+    <label class="cc" style="font-weight:600;justify-content:space-between">Active account<span class="sw"><input type="checkbox" id="tc-a"><span></span></span></label>
+    <div class="ctrl" style="margin:6px 0"><button class="btn ghost" id="tc-rp" onclick="resetPw()">🔑 Reset password</button><button class="btn ghost" onclick="closeAcM()">Cancel</button><button class="btn" onclick="saveTch()">Save</button></div>
+  </div></div></div>`);
+addEventListener('keydown', e => { if (e.key === 'Escape') closeAcM(); });
+const closeAcM = () => { $('#stumod').classList.remove('open'); $('#tchmod').classList.remove('open'); };
+const resetPw = () => { logA(`Requested a password reset for ${ACID}`); toast('Password reset links will be emailed once the backend is connected 🔧'); };
+
+const editStu = id => {
+  ACID = id;
+  const s = id ? DB.students.find(x => x.id == id) : {id:nextStuId(), name:'', sec:AC.sec && AC.sec != '-' ? AC.sec : '', active:true};
+  $('#st-h').textContent = id ? 'Edit student' : 'New student';
+  $('#st-n').value = s.name; $('#st-i').value = s.id; $('#st-i').readOnly = !!id; $('#st-a').checked = isAct(s);
+  $('#st-s').innerHTML = `<option value="">— No section —</option>` + DB.sections.map(x => `<option value="${x.id}" ${x.id == s.sec ? 'selected' : ''}>${esc(x.name)} • Grade ${x.grade}</option>`).join('');
+  $('#st-rp').style.display = id ? '' : 'none';
+  $('#stumod').classList.add('open');
+};
+const newStu = () => editStu('');
+const saveStu = () => {
+  const n = $('#st-n').value.trim(), id = $('#st-i').value.trim(), sec = $('#st-s').value, act = $('#st-a').checked;
+  if (!n) return toast('Please add the student\'s name ✍️');
+  if (!id) return toast('Please add a student ID');
+  if (!ACID) { if (DB.students.some(x => x.id == id)) return toast('That student ID already exists'); DB.students.push({id, name:n, sec, active:act}); logA(`Added the student ${n} (${id})${sec ? ' to ' + secName(sec) : ''}`); }
+  else { const s = DB.students.find(x => x.id == ACID), moved = s.sec != sec; Object.assign(s, {name:n, sec, active:act}); logA(`Edited the student ${n}${moved ? `, moved to ${sec ? secName(sec) : 'no section'}` : ''}${act ? '' : ' (inactive)'}`); }
+  saveDB(); closeAcM(); acAll(); toast('Saved ✅');
+};
+const editTch = id => {
+  ACID = id;
+  const t = id ? tById(id) : {id:nextTchId(), name:'', dept:'', email:'', active:true};
+  $('#tc-h').textContent = id ? 'Edit teacher' : 'New teacher';
+  $('#tc-n').value = t.name; $('#tc-i').value = t.id; $('#tc-i').readOnly = !!id; $('#tc-d').value = t.dept; $('#tc-e').value = t.email || ''; $('#tc-a').checked = isAct(t);
+  $('#tc-rp').style.display = id ? '' : 'none';
+  $('#tchmod').classList.add('open');
+};
+const newTch = () => editTch('');
+const saveTch = () => {
+  const n = $('#tc-n').value.trim(), id = $('#tc-i').value.trim(), dept = $('#tc-d').value.trim(), email = $('#tc-e').value.trim(), act = $('#tc-a').checked;
+  if (!n) return toast('Please add the teacher\'s name ✍️');
+  if (!id) return toast('Please add an employee ID');
+  if (email && !/^\S+@\S+\.\S+$/.test(email)) return toast('That email does not look right');
+  if (!ACID) { if (tById(id)) return toast('That employee ID already exists'); DB.teachers.push({id, name:n, dept, email, absent:false, active:act}); logA(`Added the teacher ${n} (${id})`); }
+  else {
+    const t = tById(ACID);
+    if (isAct(t) && !act) {   // deactivating: free up everything they were responsible for
+      const k = DB.assigns.filter(a => a.teacher == ACID).length;
+      if (!confirm(`${n} teaches ${k} subject${pl(k)}. Deactivating removes these assignments (and any adviser or proctor roles). Continue?`)) return;
+      DB.assigns = DB.assigns.filter(a => a.teacher != ACID);
+      DB.sections.forEach(s => { if (s.adviser == ACID) s.adviser = ''; });
+      DB.exams.forEach(x => { if (x.proctor == ACID) x.proctor = ''; });
+    }
+    Object.assign(t, {name:n, dept, email, active:act}); logA(`Edited the teacher ${n}${act ? '' : ' (inactive)'}`);
+  }
+  saveDB(); closeAcM(); acAll(); toast('Saved ✅');
+};
+
+Object.assign(V, {accounts: () => `<div class="page pgs"><h1 class="ttl">Accounts</h1><div class="panel" id="acbody">${acHTML()}</div></div>`});
+GUIDES.splice(6, 0, ['👥', 'How do I manage accounts?', ['Open Accounts in the cabinet. Use the Students and Teachers tabs, and the search and filters, to find someone.', 'Tap + New to add an account, or tap a row to edit it. To move a student, change their section.', 'Use the Active switch to deactivate an account instead of deleting it, so grades and records are kept. Deactivating a teacher also removes their subject assignments, adviser role and proctoring.']]);
+
+// Needs Attention: students without a section
+const needs1 = needs;
+needs = () => {
+  const out = needs1(), ns = DB.students.filter(s => isAct(s) && !s.sec).length;
+  if (ns) out.push(['👩‍🎓', `${ns} student${pl(ns)} without a section`, 'Put them in a section in Accounts', 'accounts']);
+  return out;
+};
+
 /* NEXT BLOCKS GO ABOVE THIS LINE */
 
 route(); // always the last line
