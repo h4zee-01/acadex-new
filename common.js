@@ -476,3 +476,24 @@ addEventListener('hashchange', route);
 /* ---------- LOG OUT ---------- */
 const logout = () => { localStorage.removeItem('acadex_session'); location.replace('index.html'); };
 mb[4].onclick = () => { if (confirm('Log out of ACADEX?')) logout(); };
+
+/* ---------- Colors come only from themes: forget any custom colors saved earlier ---------- */
+{
+  const t = THEMES[TH.theme];
+  THKEYS.forEach(k => { TH[k] = t ? (t[k] || '') : ''; });
+  applyTheme(document.documentElement, TH);
+  try { localStorage.setItem('acadex_theme', JSON.stringify(TH)); } catch (e) {}
+}
+
+/* ---------- Remove profile picture ---------- */
+const removePic = () => {
+  if (!confirm('Remove your profile picture?')) return;
+  setPic(''); route(); toast('Profile picture removed');
+};
+const addRmPic = () => {
+  if (!PIC || $('#rmpic')) return;
+  const b = [...document.querySelectorAll('.pcard .btn')].find(x => x.textContent.includes('Change photo'));
+  if (b) b.insertAdjacentHTML('afterend', '<button class="btn ghost" id="rmpic" style="margin:2px 4px" onclick="removePic()">Remove photo</button>');
+};
+new MutationObserver(addRmPic).observe($('#view'), {childList:true, subtree:true});
+addRmPic();

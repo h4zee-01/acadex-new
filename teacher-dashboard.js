@@ -699,6 +699,18 @@ try{
   V.profile = (...a) => pf(...a).replace('<div class="row"><span>Sections</span>', `${advises(TID).length
     ? `<div class="row"><span>🎓 Adviser of</span><b>${advises(TID).map(id => esc(secName(id))).join(', ')}</b></div>` : ''}<div class="row"><span>Sections</span>`);
 } catch (e) { console.error('Teacher connect block failed:', e); }
+
+/* ---------- One "Upload a file" button (no separate "Choose file") ---------- */
+(() => {
+  const fix = (tabId, boxId, chipId, isFile, setMode, getFile) => {
+    const box = $('#' + boxId), lab = box.querySelector('label.btn'), inp = lab.querySelector('input[type=file]');
+    box.appendChild(inp); lab.remove();   // keep the hidden file picker, drop the extra visible button
+    box.insertAdjacentHTML('beforeend', '<small style="display:block;opacity:.65">Tap "Upload a file" again to change the file.</small>');
+    $('#' + tabId).onclick = () => { const was = isFile(); setMode(); if (was || !getFile()) inp.click(); };   // opens the file picker
+  };
+  fix('m-file', 'a-file', 'a-fchip', () => AS.mode == 'file', () => setAMode('file'), () => AS.file);
+  fix('k-file', 'l-file', 'l-fchip', () => LS.kind == 'file', () => setLKind('file'), () => LS.file);
+})();
   /* NEXT BLOCKS GO ABOVE THIS LINE */
 
 // student lists now come from Accounts (older terms keep their sample lists)
