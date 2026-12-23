@@ -467,8 +467,8 @@ html.fs-l{font-size:18px}
   .hlay>.hside:first-child{order:2}
 }
 
-/* ---------- Icons (Iconify) ---------- */
-iconify-icon{display:inline-block;width:1em;height:1em;vertical-align:-.14em;flex-shrink:0}
-
 /* ---------- Customize: colors only through themes (no free color pickers) ---------- */
 .opt:has(#c-bg),.opt:has(#c-panel),.opt:has(#c-line),.opt:has(#c-accent),.opt:has(#c-head),.opt:has(#c-btnt),.opt:has(#c-fc){display:none}
+
+/* ---------- Icons (Iconify) ---------- */
+iconify-icon{display:inline-block;width:1em;height:1em;vertical-align:-.14em;flex-shrink:0}
