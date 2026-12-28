@@ -88,7 +88,7 @@ V.home = () => `<div class="hlay">
       <div class="wpills"><span>🏫 ${mySections.length} sections</span><span>👩‍🎓 ${mySections.reduce((a, s) => a + s.students, 0)} students</span></div></section>
     <div class="agrid">${aPanel('admin', '🛡️')}${tPanel()}${aPanel('general', '📢')}</div>
   </div>
-  <aside class="panel hside"><h2>🏫 My Sections</h2><div class="list" style="max-height:none">${secRows()}</div></aside></div>`;
+  <aside class="panel hside"><h2>🏫 My Sections</h2><div class="list" id="teacher-sections" style="max-height:none">${compactListHTML('teacher-sections', mySections.map(s => `<div class="row"><div>${s.ico} ${s.name}<small>Grade ${s.grade} • ${s.subject} • ${s.students} students</small></div><button class="btn" onclick="location.hash='#tsec/${s.id}'">Open</button></div>`))}</div></aside></div>`;
 
 V.profile = () => `<div class="page"><button class="btn ghost back" onclick="history.back()">← Back</button><div class="cols pcols">
   <div class="panel pcard">
@@ -152,6 +152,7 @@ const saveTD = () => { try { localStorage.setItem('acadex_t_data', JSON.stringif
 
 const readFile = (f, cb) => {
   if (!f) return;
+    if (tooBig(f, MAX_FILE_MB)) return;
   const o = {n:f.name, s:f.size, t:f.type, u:''};
   if (f.size > 1.5 * 1048576) { toast('Big file: only its name is kept in this demo'); return cb(o); }
   const r = new FileReader(); r.onload = () => { o.u = r.result; cb(o); }; r.readAsDataURL(f);

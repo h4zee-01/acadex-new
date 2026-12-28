@@ -14,6 +14,22 @@ document.body.hidden = false;   // ⚠️ DEV BYPASS: delete this line when the 
 
 /* ===== common.js: shared by the student, teacher (and later admin) pages ===== */
 const $ = s => document.querySelector(s);
+const COMPACT_LISTS = {};
+
+// Builds a reusable list that shows a few rows until the user expands it.
+const compactListHTML = (id, rows, limit = 4) => {
+  COMPACT_LISTS[id] = {rows, limit, open:COMPACT_LISTS[id]?.open || false};
+  const state = COMPACT_LISTS[id], shown = state.open ? rows : rows.slice(0, limit);
+  return shown.join('') + (rows.length > limit ? `<button class="btn ghost compact-more" onclick="toggleCompactList('${id}')">${state.open ? 'Show less' : `Show more (${rows.length - limit})`}</button>` : '');
+};
+
+// Expands or collapses a list registered with compactListHTML.
+const toggleCompactList = id => {
+  const state = COMPACT_LISTS[id], el = $('#' + id);
+  if (!state || !el) return;
+  state.open = !state.open;
+  el.innerHTML = compactListHTML(id, state.rows, state.limit);
+};
 const toast = m => {
   const e = $('#toast'); e.textContent = m; e.classList.add('show');
   clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 2200);
@@ -123,9 +139,9 @@ V.home = () => {
         <div class="wpills"><span>📋 ${act} active task${act == 1 ? '' : 's'}</span><span>⏰ ${soon} almost due</span></div></section>
       <div class="agrid">${aPanel('admin', '🛡️')}${aPanel('teacher', '👩‍🏫')}${aPanel('general', '📢')}</div>
     </div>
-    <aside class="panel hside"><h2>📚 My Courses</h2><div class="list" style="max-height:none">${
-      subjects.map(s => `<div class="row"><div>${s.ico} ${s.name}<small>${left(s)} task${left(s) == 1 ? '' : 's'} left</small></div>
-        <button class="btn" onclick="location.hash='#subject/${s.id}'">Open</button></div>`).join('')}</div></aside></div>`;
+    <aside class="panel hside"><h2>📚 My Courses</h2><div class="list" id="student-courses" style="max-height:none">${
+      compactListHTML('student-courses', subjects.map(s => `<div class="row"><div>${s.ico} ${s.name}<small>${left(s)} task${left(s) == 1 ? '' : 's'} left</small></div>
+        <button class="btn" onclick="location.hash='#subject/${s.id}'">Open</button></div>`))}</div></aside></div>`;
 };
 
 /* ---------- THEME (themes, colors, font, background image) ---------- */
@@ -243,6 +259,7 @@ const reShape = (ratio, out) => initCrop(CR.im, {...CR.o, ratio, out});
 const openCrop = (file, o) => {
   if (!file) return;
   document.querySelectorAll('input[type=file]').forEach(i => i.value = ''); // lets you pick the same file again later
+    if (tooBig(file, MAX_IMG_MB)) return;
   const r = new FileReader();
   r.onload = () => { const im = new Image(); im.onload = () => { initCrop(im, o); $('#cmodal').classList.add('open'); }; im.src = r.result; };
   r.readAsDataURL(file);
@@ -497,3 +514,18 @@ const addRmPic = () => {
 };
 new MutationObserver(addRmPic).observe($('#view'), {childList:true, subtree:true});
 addRmPic();
+
+/* ---------- Upload size limits ---------- */
+const MAX_FILE_MB = 10;   // documents (assignment and lesson files)
+const MAX_IMG_MB = 5;     // pictures (profile pictures, announcement images)
+const tooBig = (f, mb) => {
+  if (f.size <= mb * 1048576) return false;
+  toast(`⚠️ "${f.name}" is too big (${(f.size / 1048576).toFixed(1)} MB). The limit is ${mb} MB.`);
+  return true;
+};
+
+/* ---------- Background images are no longer allowed: forget any saved one ---------- */
+if (TH.img) {
+  TH.img = ''; applyTheme(document.documentElement, TH);
+  try { localStorage.setItem('acadex_theme', JSON.stringify(TH)); } catch (e) {}
+}

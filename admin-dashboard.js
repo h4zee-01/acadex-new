@@ -92,9 +92,28 @@ let needs = () => {
   if (abs.length) out.push(['🤒', `${abs.length} teacher${pl(abs.length)} absent today`, abs.map(t => t.name).join(', '), 'avail']);
   return out;
 };
-const needsHTML = () => needs().map(([ico, t, s, pg]) =>
-  `<div class="row clk" onclick="location.hash='#${pg}'"><div>${ico} ${t}<small>${esc(s)}</small></div><span class="chip n">View</span></div>`).join('') || '<p class="empty">Everything looks good 🎉</p>';
+// Builds the Needs Attention rows and uses the shared compact list behavior.
+const needsPanelHTML = () => {
+  const items = needs().sort((a, b) => needsRank(a[1]) - needsRank(b[1]));
+  const rows = items.map(([ico, t, detail, page]) =>
+    `<div class="row clk" onclick="location.hash='#${page}'"><div>${ico} ${t}<small>${esc(detail)}</small></div><span class="chip n">View</span></div>`);
+  if (!rows.length) rows.push('<p class="empty">Everything looks good 🎉</p>');
+  return compactListHTML('needs-list', rows, 2);
+};
 
+// Ranks urgent schedule and staffing issues before routine warnings.
+const needsRank = title => {
+  const text = title.toLowerCase();
+  if (text.includes('schedule conflict')) return 0;
+  if (text.includes('without a teacher')) return 1;
+  if (text.includes('without a section')) return 2;
+  if (text.includes('absent today')) return 3;
+  if (text.includes('without an adviser')) return 4;
+  if (text.includes('more than')) return 5;
+  if (text.includes('without sections')) return 6;
+  if (text.includes('vacant')) return 7;
+  return 8;
+};
 /* ---------- PAGES ---------- */
 V.home = () => `<div class="hlay">
   <aside class="panel hside"><h2>📅 Calendar</h2><div id="cal">${calHTML()}</div></aside>
@@ -106,7 +125,7 @@ V.home = () => `<div class="hlay">
   <aside class="panel hside"><h2>⚠️ Needs Attention</h2>
     <div class="cc" style="flex-wrap:wrap;margin-bottom:12px"><button class="btn" onclick="editAnn(-1,'admin')">+ Announcement</button>
       <button class="btn ghost" onclick="location.hash='#events'">+ Event</button><button class="btn ghost" onclick="location.hash='#assign'">Assign teacher</button></div>
-    <div class="list" style="max-height:none">${needsHTML()}</div></aside></div>`;
+    <div class="list" id="needs-list" style="max-height:260px">${needsPanelHTML()}</div></aside></div>`;
 
 const NAV = [['assign', '🧑‍🏫', 'Teacher Assignments', 'Sections, teachers &amp; subjects'], ['overview', '🏫', 'School Overview', 'Numbers, terms &amp; activity'],
   ['schedule', '📅', 'Schedules', 'Classes, proctors &amp; vacancies'], ['avail', '👩‍🏫', 'Teacher Availability', 'Who is in, out or absent'],
@@ -714,35 +733,170 @@ let ACID = '';                                              // id being edited (
 const nextStuId = () => '2025-' + String(Math.max(0, ...DB.students.map(s => +s.id.split('-')[1] || 0)) + 1).padStart(5, '0');
 const nextTchId = () => 'T-2025-' + String(Math.max(0, ...DB.teachers.map(t => +t.id.split('-')[2] || 0)) + 1).padStart(3, '0');
 const isAct = x => x.active !== false;
-const hit = (x, text) => (text).toLowerCase().includes(AC.q.trim().toLowerCase()) && (AC.st == 'all' || (AC.st == 'active') == isAct(x));
+const isArchived = x => x.archived === true;
+const hit = (x, text) => {
+  if (!(text).toLowerCase().includes(AC.q.trim().toLowerCase())) return false;
+  if (AC.st == 'archived') return isArchived(x);
+  if (isArchived(x)) return AC.st == 'all';
+  return AC.st == 'all' || (AC.st == 'active') == isAct(x);
+};
 
 const stuRows = () => {
   const L = DB.students.filter(s => hit(s, s.name + ' ' + s.id) && (AC.sec == '' || (AC.sec == '-' ? !s.sec : s.sec == AC.sec))).sort((a, b) => a.name.localeCompare(b.name));
-  const act = DB.students.filter(isAct).length, none = DB.students.filter(s => isAct(s) && !s.sec).length;
-  return `<div class="cc" style="flex-wrap:wrap;margin-bottom:10px">${chipH('a', `${act} active`)}${chipH('x', `${DB.students.length - act} inactive`)}${none ? chipH('f', `${none} without a section`) : ''}<small style="opacity:.65">${L.length} shown</small></div>`
-    + tbl(['Name', 'ID', 'Section', 'Status'], L.slice(0, AC.n).map(s => `<tr class="clk" onclick="editStu('${s.id}')"><td data-l="Name"><b>${esc(s.name)}</b></td><td data-l="ID">${s.id}</td>
-      <td data-l="Section">${s.sec ? esc(secName(s.sec)) : chipH('f', 'None')}</td><td data-l="Status">${isAct(s) ? chipH('a', 'Active') : chipH('x', 'Inactive')}</td></tr>`), 'No students found.')
+  const act = DB.students.filter(s => !isArchived(s) && isAct(s)).length, arch = DB.students.filter(isArchived).length, none = DB.students.filter(s => !isArchived(s) && isAct(s) && !s.sec).length;
+  return `<div class="cc" style="flex-wrap:wrap;margin-bottom:10px">${chipH('a', `${act} active`)}${chipH('x', `${DB.students.length - act - arch} inactive`)}${arch ? chipH('f', `${arch} archived`) : ''}${none ? chipH('f', `${none} without a section`) : ''}<small style="opacity:.65">${L.length} shown</small></div>`
+    + tbl(['Name', 'ID', 'Section', 'Status', 'Actions'], L.slice(0, AC.n).map(s => `<tr class="clk" onclick="editStu('${s.id}')"><td data-l="Name"><b>${esc(s.name)}</b></td><td data-l="ID">${s.id}</td>
+      <td data-l="Section">${s.sec ? esc(secName(s.sec)) : chipH('f', 'None')}</td><td data-l="Status">${isArchived(s) ? chipH('x', 'Archived') : isAct(s) ? chipH('a', 'Active') : chipH('x', 'Inactive')}</td><td data-l="Actions"><button class="btn ghost" onclick="event.stopPropagation();archiveAccount('stu','${s.id}')">${isArchived(s) ? 'Restore' : 'Archive'}</button> <button class="btn ghost" onclick="event.stopPropagation();deleteAccount('stu','${s.id}')">Delete</button></td></tr>`), 'No students found.')
     + (L.length > AC.n ? `<button class="btn ghost" style="margin-top:10px" onclick="AC.n+=50;drawAc()">Show more</button>` : '');
 };
 const tchRows = () => {
   const L = DB.teachers.filter(t => hit(t, t.name + ' ' + t.id + ' ' + t.dept)).sort((a, b) => a.name.localeCompare(b.name));
-  return `<div class="cc" style="flex-wrap:wrap;margin-bottom:10px">${chipH('a', `${DB.teachers.filter(isAct).length} active`)}${chipH('x', `${DB.teachers.filter(t => !isAct(t)).length} inactive`)}<small style="opacity:.65">${L.length} shown</small></div>`
-    + tbl(['Name', 'ID', 'Department', 'Sections', 'Status'], L.map(t => `<tr class="clk" onclick="editTch('${t.id}')"><td data-l="Name"><div class="av"><b>${esc(t.name)}</b>${advises(t.id).length ? ' ' + chipH('f', 'Adviser') : ''}</div></td>
-      <td data-l="ID">${t.id}</td><td data-l="Department">${esc(t.dept)}</td><td data-l="Sections">${tSections(t.id).length}</td><td data-l="Status">${isAct(t) ? chipH('a', 'Active') : chipH('x', 'Inactive')}</td></tr>`), 'No teachers found.');
+  return `<div class="cc" style="flex-wrap:wrap;margin-bottom:10px">${chipH('a', `${DB.teachers.filter(t => !isArchived(t) && isAct(t)).length} active`)}${chipH('x', `${DB.teachers.filter(t => !isArchived(t) && !isAct(t)).length} inactive`)}${DB.teachers.some(isArchived) ? chipH('f', `${DB.teachers.filter(isArchived).length} archived`) : ''}<small style="opacity:.65">${L.length} shown</small></div>`
+    + tbl(['Name', 'ID', 'Department', 'Sections', 'Status', 'Actions'], L.map(t => `<tr class="clk" onclick="editTch('${t.id}')"><td data-l="Name"><div class="av"><b>${esc(t.name)}</b>${advises(t.id).length ? ' ' + chipH('f', 'Adviser') : ''}</div></td>
+      <td data-l="ID">${t.id}</td><td data-l="Department">${esc(t.dept)}</td><td data-l="Sections">${tSections(t.id).length}</td><td data-l="Status">${isArchived(t) ? chipH('x', 'Archived') : isAct(t) ? chipH('a', 'Active') : chipH('x', 'Inactive')}</td><td data-l="Actions"><button class="btn ghost" onclick="event.stopPropagation();archiveAccount('tch','${t.id}')">${isArchived(t) ? 'Restore' : 'Archive'}</button> <button class="btn ghost" onclick="event.stopPropagation();deleteAccount('tch','${t.id}')">Delete</button></td></tr>`), 'No teachers found.');
 };
+
+// Archives or restores an account while preserving its related records.
+const archiveAccount = (kind, id) => {
+  const list = kind == 'stu' ? DB.students : DB.teachers, account = list.find(x => x.id == id);
+  if (!account) return;
+  const backup = JSON.stringify(DB);
+  if (isArchived(account)) {
+    account.archived = false;
+    account.active = account.archiveActive !== false;
+    delete account.archiveActive;
+    logA(`Restored ${kind == 'stu' ? 'student' : 'teacher'} account ${id}`);
+  } else {
+    account.archiveActive = isAct(account);
+    account.archived = true; account.active = false;
+    logA(`Archived ${kind == 'stu' ? 'student' : 'teacher'} account ${id}`);
+  }
+  if (!saveDB()) { Object.assign(DB, JSON.parse(backup)); return toast('Could not save this change in browser storage'); }
+  acAll(); toast(isArchived(account) ? 'Account archived' : 'Account restored');
+};
+
+// Permanently removes an account and references owned by that account.
+const deleteAccount = (kind, id) => {
+  const list = kind == 'stu' ? DB.students : DB.teachers, index = list.findIndex(x => x.id == id);
+  if (index < 0) return;
+  const account = list[index], name = account.name, backup = JSON.stringify(DB);
+  const refs = kind == 'tch' ? DB.assigns.filter(a => a.teacher == id).length
+    + DB.sections.filter(s => s.adviser == id).length + DB.exams.filter(x => x.proctor == id).length : 0;
+  const prompt = kind == 'stu'
+    ? `Permanently delete ${name} (${id}) and remove their saved grades? This cannot be undone.`
+    : `Permanently delete ${name} (${id}) and remove ${refs} assignment, adviser, or proctor reference${pl(refs)}? This cannot be undone.`;
+  if (!confirm(prompt)) return;
+  list.splice(index, 1);
+  if (kind == 'tch') {
+    DB.assigns = DB.assigns.filter(a => a.teacher != id);
+    DB.sections.forEach(s => { if (s.adviser == id) s.adviser = ''; });
+    DB.exams.forEach(x => { if (x.proctor == id) x.proctor = ''; });
+  }
+  if (!saveDB()) {
+    Object.assign(DB, JSON.parse(backup));
+    return toast('Could not save the deletion in browser storage');
+  }
+  if (kind == 'stu') {
+    try {
+      const grades = JSON.parse(localStorage.getItem('acadex_t_grades') || '{}');
+      Object.values(grades).forEach(assignment => { if (assignment) delete assignment[id]; });
+      localStorage.setItem('acadex_t_grades', JSON.stringify(grades));
+    } catch (e) { toast('Account deleted, but saved grades could not be cleaned up'); }
+  }
+  logA(`Permanently deleted ${kind == 'stu' ? 'student' : 'teacher'} account ${id}`);
+  acAll(); toast('Account permanently deleted');
+};
+
 const drawAc = () => { $('#aclist').innerHTML = AC.tab == 'stu' ? stuRows() : tchRows(); };
 const acHTML = () => {
   const stu = AC.tab == 'stu', tab = (k, l) => `<button class="tab ${AC.tab == k ? 'on' : ''}" onclick="AC.tab='${k}';AC.n=50;acAll()">${l}</button>`;
   const so = (v, l) => `<option value="${v}" ${AC.st == v ? 'selected' : ''}>${l}</option>`;
-  return `<div class="hd"><div class="tabs">${tab('stu', '👩‍🎓 Students')}${tab('tch', '🧑‍🏫 Teachers')}</div><button class="btn" onclick="${stu ? 'newStu()' : 'newTch()'}">+ New ${stu ? 'student' : 'teacher'}</button></div>
+  return `<div class="hd"><div class="tabs">${tab('stu', '👩‍🎓 Students')}${tab('tch', '🧑‍🏫 Teachers')}</div><div class="cc"><button class="btn ghost" onclick="openImport()">Import CSV</button><button class="btn" onclick="${stu ? 'newStu()' : 'newTch()'}">+ New ${stu ? 'student' : 'teacher'}</button></div></div>
     <div class="fgrid" style="margin:12px 0"><input class="search" placeholder="🔍 Search name or ID" value="${esc(AC.q)}" oninput="AC.q=this.value;AC.n=50;drawAc()">
       ${stu ? `<select class="search" onchange="AC.sec=this.value;AC.n=50;acAll()"><option value="">All sections</option><option value="-" ${AC.sec == '-' ? 'selected' : ''}>No section</option>${
         DB.sections.map(s => `<option value="${s.id}" ${AC.sec == s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
-      <select class="search" onchange="AC.st=this.value;AC.n=50;acAll()">${so('active', 'Active')}${so('inactive', 'Inactive')}${so('all', 'All')}</select></div>
+      <select class="search" onchange="AC.st=this.value;AC.n=50;acAll()">${so('active', 'Active')}${so('inactive', 'Inactive')}${so('archived', 'Archived')}${so('all', 'All')}</select></div>
     <div id="aclist">${stu ? stuRows() : tchRows()}</div>
     <div class="warn" style="margin-top:12px">ℹ️ Accounts are deactivated, not deleted, so grades and records are kept. Logins will be created and emailed automatically once the backend is connected.</div>`;
 };
 const acAll = () => { const b = $('#acbody'); if (b) b.innerHTML = acHTML(); };
+
+// Opens the CSV importer using the currently selected account type.
+const openImport = () => {
+  $('#import-h').textContent = `Import ${AC.tab == 'stu' ? 'students' : 'teachers'}`;
+  $('#import-format').textContent = AC.tab == 'stu' ? 'CSV columns: id,name,sec (section ID; sec may be blank)' : 'CSV columns: id,name,dept,email (email may be blank)';
+  $('#import-csv').value = '';
+  $('#import-file').value = '';
+  $('#import-result').textContent = '';
+  $('#importmod').classList.add('open');
+};
+
+// Parses CSV rows, including quoted values and escaped quotes.
+const parseCSV = text => {
+  const rows = [], row = [];
+  let cell = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted && c == '"' && text[i + 1] == '"') { cell += '"'; i++; }
+    else if (c == '"') quoted = !quoted;
+    else if (!quoted && c == ',') { row.push(cell.trim()); cell = ''; }
+    else if (!quoted && (c == '\n' || c == '\r')) {
+      if (c == '\r' && text[i + 1] == '\n') i++;
+      row.push(cell.trim());
+      if (row.some(Boolean)) rows.push([...row]);
+      row.length = 0; cell = '';
+    } else cell += c;
+  }
+  row.push(cell.trim());
+  if (row.some(Boolean)) rows.push([...row]);
+  return rows;
+};
+
+// Imports valid CSV records into the selected local account array.
+const importAccounts = () => {
+  const rows = parseCSV($('#import-csv').value);
+  if (rows.length < 2) return toast('Paste a CSV header and at least one account row');
+  const heads = rows.shift().map(h => h.toLowerCase()), required = AC.tab == 'stu' ? ['id', 'name', 'sec'] : ['id', 'name', 'dept', 'email'];
+  if (required.some(h => !heads.includes(h))) return toast(`CSV needs these columns: ${required.join(', ')}`);
+  const ix = Object.fromEntries(required.map(h => [h, heads.indexOf(h)])), existing = new Set((AC.tab == 'stu' ? DB.students : DB.teachers).map(a => a.id));
+  const seen = new Set(), added = [], errors = [];
+  rows.forEach((cells, i) => {
+    const id = cells[ix.id] || '', name = cells[ix.name] || '';
+    if (!id || !name) return errors.push(`Row ${i + 2}: ID and name are required`);
+    if (existing.has(id) || seen.has(id)) return errors.push(`Row ${i + 2}: duplicate ID ${id}`);
+    if (AC.tab == 'stu') {
+      const sec = cells[ix.sec] || '';
+      if (sec && !secById(sec)) return errors.push(`Row ${i + 2}: unknown section ${sec}`);
+      added.push({id, name, sec, active:true});
+    } else added.push({id, name, dept:cells[ix.dept] || '', email:cells[ix.email] || '', absent:false, active:true});
+    seen.add(id);
+  });
+  if (!added.length) { $('#import-result').textContent = errors.slice(0, 4).join(' • ') || 'No valid account rows found.'; return; }
+  const list = AC.tab == 'stu' ? DB.students : DB.teachers;
+  list.push(...added);
+  if (!saveDB()) { list.splice(list.length - added.length, added.length); return toast('Could not save these accounts in browser storage'); }
+  logA(`Bulk imported ${added.length} ${AC.tab == 'stu' ? 'student' : 'teacher'} accounts`);
+  closeImport(); acAll(); toast(`Imported ${added.length} account${pl(added.length)}${errors.length ? `; skipped ${errors.length} invalid or duplicate row${pl(errors.length)}` : ''}`);
+};
+
+// Closes the bulk account import dialog.
+const closeImport = () => $('#importmod').classList.remove('open');
+
+// Loads a selected CSV file into the import text area.
+const loadImportFile = file => {
+  if (!file) return;
+  file.text().then(text => { $('#import-csv').value = text; }).catch(() => toast('Could not read that CSV file'));
+};
+
+document.body.insertAdjacentHTML('beforeend', `<div class="modal" id="importmod" onclick="if(event.target===this)closeImport()"><div class="mbox">
+  <div class="mhd"><b id="import-h">Import accounts</b><button class="btn ghost" onclick="closeImport()">✕</button></div>
+  <div class="mbody" style="display:flex;flex-direction:column;gap:10px;padding-top:12px">
+    <p id="import-format" class="empty"></p>
+    <label class="btn ghost" style="align-self:flex-start;cursor:pointer">Choose CSV file<input id="import-file" type="file" accept=".csv,text/csv" hidden onchange="loadImportFile(this.files[0])"></label>
+    <textarea class="search" id="import-csv" rows="10" placeholder="Paste CSV content here" spellcheck="false" style="resize:vertical"></textarea>
+    <p id="import-result" class="empty"></p>
+    <div class="ctrl" style="margin:4px 0"><button class="btn ghost" onclick="closeImport()">Cancel</button><button class="btn" onclick="importAccounts()">Import accounts</button></div>
+  </div></div></div>`);
 
 /* ----- student & teacher windows ----- */
 document.body.insertAdjacentHTML('beforeend', `

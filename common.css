@@ -461,6 +461,7 @@ html.fs-l{font-size:18px}
 .hlay>.hmid{order:2}
 .hlay>.hside:first-child{order:3}
 @media(max-width:600px){.hmid .welcome{padding:18px 16px}}
+@media(min-width:1101px){.hlay>.hside:has(#needs-list){min-height:440px}}
 @media(max-width:1100px){
   .hlay>.hmid{order:0}
   .hlay>.hside:last-child{order:1}
@@ -472,3 +473,15 @@ html.fs-l{font-size:18px}
 
 /* ---------- Icons (Iconify) ---------- */
 iconify-icon{display:inline-block;width:1em;height:1em;vertical-align:-.14em;flex-shrink:0}
+
+/* ---------- Customize: no custom background image ---------- */
+.opt:has(#c-img){display:none}
+
+/* ---------- Top bar: burger menu in the top-right corner ---------- */
+.top{gap:12px}
+.top .left{display:contents}
+.top .right{order:2;margin-left:auto}
+.top .burger{order:3}
+#menu{left:auto;right:16px;transform-origin:top right}
+#notif,#inbox{right:72px}
+.pvtop .burger{order:2;margin-left:auto}
