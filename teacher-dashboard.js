@@ -215,7 +215,9 @@ const sumPts = () => {
 };
 const showAF = () => { $('#a-fchip').innerHTML = AS.file ? fileChip(AS.file) : '<small style="opacity:.65">No file chosen yet</small>'; };
 const pickAF = f => readFile(f, o => { AS.file = o; showAF(); });
+// Adds a question with an independent correct-answer choice.
 const addQ = t => { AS.qs.push(t == 'mc' ? {t, q:'', pts:5, o:['', '', '', ''], a:null} : {t, q:'', pts:5, o:[], a:0}); renderQs(); };
+// Removes a question and keeps copied-option source indexes valid.
 const delQ = i => {
   AS.qs.splice(i, 1);
   AS.qs.forEach(q => {
@@ -241,6 +243,7 @@ const delOpt = (i, j) => {
   if (q.a === j) q.a = null; else if (Number.isInteger(q.a) && q.a > j) q.a--;
   renderQs();
 };
+// Renders question fields, option-copy controls, and answer selection state.
 const renderQs = () => {
   $('#qs').innerHTML = AS.qs.length ? AS.qs.map((q, i) => `<div class="qcard">
     <div class="qhd"><span>Q${i + 1} • ${QN[q.t]}</span><span class="cc"><input class="search" type="number" min="1" value="${q.pts}" title="Points" onchange="AS.qs[${i}].pts=+this.value||1;sumPts()"><button class="btn ghost" onclick="delQ(${i})">🗑️</button></span></div>
@@ -339,6 +342,7 @@ const showV = (head, html, file, onEdit, kind, sid, id) => {
   $('#viewmod').classList.add('open');
 };
 const closeV = () => { $('#viewmod').classList.remove('open'); $('#v-b').innerHTML = ''; };
+// Displays an assignment preview, applying shuffled option order when enabled.
 const viewA = (sid, id) => {
   const a = TD[sid].as.find(x => x.id == id), hasQs = hasOnlineQs(a);
   const questionHtml = hasQs ? a.qs.map((q, i) => {
@@ -569,6 +573,7 @@ const findA = aid => { for (const sc of allSecs()) { const a = asOf(sc.id).find(
 let GR = {};
 try { GR = JSON.parse(localStorage.getItem('acadex_t_grades') || '{}'); } catch (e) {}
 const saveGR = () => { try { localStorage.setItem('acadex_t_grades', JSON.stringify(GR)); } catch (e) {} };
+// Returns saved grades or calculates complete multiple-choice-only submissions automatically.
 const grOf = (a, st) => {
   if (a.past) return subOf(a, st) ? {s:Math.round(a.pts * (55 + hs(a.id + ':' + st.id) % 45) / 100), c:''} : null;
   const saved = (GR[a.id] || {})[st.id], sub = subOf(a, st);
@@ -623,6 +628,7 @@ const openG = (aid, stid) => {
   $('#g-save').style.display = ro ? 'none' : '';
   $('#gmod').classList.add('open');
 };
+// Saves automatic MC points together with the teacher's manual subjective score.
 const saveG = () => {
   const v = $('#g-s').value, manualS = v === '' ? 0 : +v;
   if (isNaN(manualS) || manualS < 0 || manualS > GG.manualMax) return toast(`Enter manual points from 0 to ${GG.manualMax}`);
