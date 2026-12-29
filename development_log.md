@@ -48,3 +48,138 @@
 - Archive preserves an account's prior active state and related records. Permanent student deletion removes that student's grade entries from the local teacher grade map. Permanent teacher deletion removes teacher assignments, adviser references, and proctor references.
 - Deletion requires explicit confirmation; account and related data changes use the existing local demo storage.
 - Remaining issues: these frontend actions do not delete or archive backend authentication users. They need to be connected to the backend account API when available.
+## 2026-12-29 — Demo auto-archive and bulk account actions
+
+- Files affected: `admin-dashboard.js`, `development_log.md`.
+- Added configurable demo delays (default: 90 days after graduation for students, 30 days after resignation for teachers), per-account exit-date scheduling, and automatic archive checks while the admin dashboard is open.
+- Added account-row selection plus bulk archive and bulk permanent delete actions for the current account type.
+- Bulk deletion uses one confirmation and cleans the same local references as single deletion. Archive preserves prior active state and related data.
+- Remaining issues: demo rules and actions use local browser storage and do not archive/delete backend authentication users. Backend wiring must map these fields and operations to Claude's API.
+## 2026-12-29 — Bulk auto-archive and clearer delay labels
+
+- Files affected: `admin-dashboard.js`, `development_log.md`.
+- Added an Auto archive selected action beside bulk Archive/Delete. It applies a shared graduation or resignation date to selected accounts in the current tab.
+- Updated delay labels to say days after graduation and days after resignation.
+- Remaining issues: this remains demo behavior in local browser storage until backend account endpoints are available.
+## 2026-12-29 — Account search, surname sorting, filters, pagination, and export
+
+- Files affected: `admin-dashboard.js`, `development_log.md`.
+- Account rows display Last Name, First Name and sort by surname by default; explicit `firstName`/`lastName` fields are honored when available. Legacy `name` values are split as the first word and remaining words without changing the stored value.
+- Added a last-name initial filter, full-name/ID search, last-name ascending/descending and newest/oldest sorting, plus 25/50/100-row pagination.
+- Replaced bulk delete with selected-account CSV export while preserving individual confirmed deletion and bulk archive/auto-archive.
+- New local accounts and CSV imports store `createdAt` for newest/oldest ordering; older seed records fall back to numeric ID order because they have no creation timestamp.
+- Remaining issues: frontend uses legacy name parsing and demo data only; backend records with separate fields and timestamps will be used when the API is connected.
+# Current Development Handoff (2026-12-29)
+
+## Current Progress
+
+- Admin Dashboard Accounts improvements requested most recently are implemented in the frontend demo and are ready for user review.
+- No Teacher Dashboard work from the remaining requirements has been started in this pass. Continue with Teacher Dashboard only after the user approves the Admin Accounts work.
+- Claude is handling backend development. Current account features still use local browser data and need later API/auth integration.
+
+## Completed Work
+
+### Project-wide and dashboard UI
+
+- Moved the burger menu to the requested position.
+- Removed the custom background image upload option and clear any previously saved custom background image.
+- Added 10 MB document and 5 MB image upload limits.
+- Changed dashboard tabs to open and close through manual clicks and applied the behavior across student, teacher, and admin dashboards.
+- Added shared Show more / Show less behavior. Student My Courses and Teacher My Sections show four rows initially; Admin Needs Attention shows two. Student and teacher panel sizing was kept at its previous natural height.
+
+### Admin Dashboard
+
+- Prioritized Needs Attention items, with schedule conflicts and unstaffed/sectionless account issues before routine warnings.
+- Event lists show concise summaries; selecting an event opens the existing full event editor, including type, dates, term, and note.
+- Added student and teacher CSV import using the current local record fields. Import validates required headers, duplicate IDs, and student section IDs; local storage failure rolls back added rows.
+- Added account archive/restore and individually confirmed permanent deletion. Student deletion removes local grade-map rows. Teacher deletion removes assignment, adviser, and proctor references.
+- Added demo auto-archive scheduling. Defaults are 90 days after graduation for students and 30 days after resignation for teachers. Delays are configurable; one account or selected accounts can be scheduled by exit date.
+- Added selection checkboxes and bulk archive, auto-archive, and selected-account CSV export. Permanent deletion remains an individual action requiring confirmation.
+- Added account search across name fields and IDs, last-name initial filtering, last-name A-Z/Z-A sorting, newest/oldest sorting, and pagination (25/50/100 rows). Existing section and status filters remain available.
+- Account names display as Last Name, First Name. Explicit `firstName`/`lastName` fields are used when present. Legacy `name` strings are interpreted as first word = first name and remaining words = last name; stored legacy values are not rewritten.
+
+### Existing Teacher Dashboard groundwork
+
+- Assignment creation already supports file upload and on-site content modes.
+- Multiple-choice scoring has a suggested-score helper and a manual "Use suggested" grading control. This is not yet the requested automatic grading workflow.
+
+## Remaining Tasks
+
+### Admin Dashboard
+
+- Connect CSV import, archive/restore, auto-archive, deletion, and export to the backend account API and authentication provider once Claude's interface is available.
+- Confirm backend retention/cascade rules before implementing permanent deletion against real accounts.
+- Current records use one full `name` field in the demo arrays. Legacy surname parsing is heuristic. Prefer backend `firstName`/`lastName` fields when provided.
+- Existing seed accounts have no creation timestamps. New local and imported accounts receive `createdAt`; newest/oldest sorting falls back to the numeric ID suffix for older seed records.
+- Card-based account rows were only a consideration; no redesign was made.
+- Manually verify Accounts workflows in the browser, including CSV import/export, pagination combined with filters, archive/restore, auto-archive dates and delays, and single/bulk actions.
+
+### Teacher Dashboard
+
+- Reuse answer configuration across multiple-choice questions.
+- Add enable/disable answer shuffling.
+- Fix assignment textbox overlap.
+- Combine assignment file upload and on-site content creation into a clear workflow while preserving the existing modes.
+- Reject past assignment deadlines with an appropriate message.
+- Remove suggested scores from the grading interface.
+- Automatically grade multiple-choice questions using configured correct answers while preserving manual grading for essay/subjective questions and mixed assessments.
+
+## Development Guidelines and Decisions
+
+- Treat the current repository as source of truth. Inspect the development log and relevant code before each task.
+- Work one dashboard section at a time, starting with Admin, and wait for user approval before moving to another section.
+- Preserve Acadex's layout, colors, styling, existing components, Iconify integration, and completed features. Make only scoped changes; do not redesign without a specific request.
+- Keep code clean and consistent with existing naming and structure. Add a concise purpose comment for every newly added function.
+- Focus on frontend work. Claude owns backend development. Do not change database schemas, API configuration, or authentication behavior independently; coordinate when backend wiring is needed.
+- Append dated development log entries. Never replace earlier history. If giving suggestions without edits, provide a log entry separately.
+- For legacy names, the user approved parsing the first word as first name and all remaining words as last name. Preserve the stored full-name value; use separate name fields if the backend supplies them.
+- Default demo auto-archive delays are 90 days after student graduation and 30 days after teacher resignation; both are configurable on Accounts.
+- Bulk permanent deletion is intentionally absent. Keep deletion as an individual confirmed action; bulk archive and export are available.
+
+## Modified Files
+
+- Current uncommitted working tree: `admin-dashboard.js` (Admin Accounts and Needs Attention frontend behavior) and `development_log.md` (history and handoff).
+- Earlier project changes also touched `common.js` (shared dashboard behavior and upload limits), `common.css` (dashboard positioning and scoped admin panel sizing), `student-dashboard.js` (student demo data), and `teacher-dashboard.js` (shared side-list wiring and existing teacher features). Iconify implementation is in `icon.js`; preserve it and do not reintroduce emoji icon assets.
+
+## Testing Status and Known Issues
+
+- `node --check admin-dashboard.js` passed after the latest Accounts changes.
+- `git diff --check` passed after the latest Accounts changes.
+- Earlier syntax checks passed for `common.js` and `teacher-dashboard.js` after Node.js became available. Historical entries above that say Node.js was unavailable describe the earlier environment and are superseded.
+- No automated test suite or end-to-end browser verification has been run for the current Accounts workflows. Manual testing remains pending.
+- Archive, delete, import, export, and auto-archive currently operate on local browser storage only; they do not provision, archive, or delete backend authentication accounts.
+## 2026-12-29 — Teacher Dashboard frontend implementation (latest update)
+
+This entry supersedes the earlier handoff statement that Teacher Dashboard work had not started. Teacher frontend work is now implemented and ready for review; continue to wait for the user's approval before moving to another section.
+
+- Files affected: `teacher-dashboard.js`, `common.css`, `development_log.md`.
+- Multiple-choice questions can copy the options and correct-answer selection from another multiple-choice question in the same assignment. The target question text and points stay independent.
+- Added a per-assignment checkbox to save the `shuffleAnswers` preference in the existing local assignment record. Existing records default to off.
+- Assignment creation now keeps file upload and website-built questions available in the same editor. Teachers may include either or both; saved records use the existing `file` and `qs` fields and a `mixed` mode label when both are present. Assignment details and teacher lists display both parts.
+- Assignment deadlines earlier than the browser's current local date are rejected with a clear message. The date input also marks today as its minimum.
+- Scoped the assignment editor body for flex scrolling and gave the instruction textarea a fixed minimum size so it stays within the modal instead of overlapping adjacent controls.
+- Removed the suggested-score control. Multiple-choice-only online assignments now calculate grades from the configured answer key automatically. For mixed quizzes, MC points are automatic and the teacher enters only the points for subjective questions; file-only work remains fully manual. Total scores and manual points are saved in the existing local grading records.
+- Updated the shared upload control initialization to support the combined assignment editor while retaining the existing lesson upload behavior.
+- Backend remains untouched. The teacher and student demo assignment stores are separate, so the saved `shuffleAnswers` setting is not yet consumed by a student quiz-rendering flow. Wire it into the shared assignment delivery/submission interface when that interface is available; do not treat the checkbox alone as end-to-end answer shuffling.
+- Testing: `node --check teacher-dashboard.js` passed. `git diff --check` passed. No browser/end-to-end test has been run.
+- Manual review steps: create and edit an online quiz, copy choices between MC questions, toggle shuffle and reopen to confirm it persists, combine a file with online questions, verify a past date is rejected and today/future dates save, grade MC-only work and confirm it is automatic, then grade a mixed MC/essay submission and confirm only essay points are manual. Also check assignment modal layout at desktop and narrow viewport widths.
+- Current working tree includes earlier uncommitted Admin Dashboard changes in `admin-dashboard.js`; this Teacher work does not alter them. `common.css` contains only the scoped assignment modal sizing rule from this update.
+
+## 2026-12-29 — Teacher answer reuse and shuffle follow-up
+
+- Files affected: `teacher-dashboard.js`, `development_log.md`.
+- Fixed the multiple-choice reuse selector change handler so selecting a source question actually runs reliably.
+- Copying now requires a completed source MC question, copies only non-empty choices and the selected correct answer, and marks the target as using that copied configuration. The copied question no longer shows duplicate option/radio inputs or asks the teacher to configure the answer again. Teachers can switch back to the target's own editable choices. Deleting/reordering questions keeps the copied-source label valid; copied choices remain as a snapshot.
+- Enabled shuffle now produces a stable shuffled option order in the assignment details preview while preserving the saved answer key and showing the correct-answer marker beside its shuffled choice.
+- Shuffle still does not alter the separate student dashboard's static sample assignments. Actual student delivery and submission mapping remain pending until teacher and student assignments use a shared frontend/backend data interface.
+- Testing: `node --check teacher-dashboard.js` and `git diff --check` passed. Browser interaction testing is still pending.
+
+## 2026-12-29 — Clarified MC option reuse behavior
+
+This update supersedes the previous follow-up's description that copied questions reuse the source correct answer.
+
+- Files affected: `teacher-dashboard.js`, `development_log.md`.
+- Per the user's clarification, the reuse control now copies only filled option text. The target keeps all option rows editable and requires the teacher to select its own correct answer. Copying resets the target's correct selection, and saving an MC question requires a selected correct option.
+- New MC questions start without a preselected correct option. Deleting an option clears or adjusts that question's selected index safely.
+- Enabled shuffle continues to reorder options in the assignment details preview and keeps the correct marker associated with the original option. The separate student demo still does not consume teacher-created assignments.
+- Testing: `node --check teacher-dashboard.js` and `git diff --check` passed. Browser interaction testing remains pending.

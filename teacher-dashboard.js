@@ -163,16 +163,17 @@ const fileChip = f => `<div class="fchip"><span class="fico">${fico(f.n)}</span>
 document.body.insertAdjacentHTML('beforeend', `
 <div class="modal" id="asgmod" onclick="if(event.target===this)closeAsg()"><div class="mbox" style="width:min(640px,100%);max-height:90vh">
   <div class="mhd"><b id="a-h">New assignment</b><button class="btn ghost" onclick="closeAsg()">✕</button></div>
-  <div class="mbody" style="display:flex;flex-direction:column;gap:10px;padding-top:12px">
+  <div class="mbody assignment-body" style="display:flex;flex-direction:column;gap:10px;padding-top:12px">
     <input class="search" id="a-t" placeholder="Assignment title" maxlength="80" oninput="AS.t=this.value">
     <div class="fgrid">
       <label>Type<select class="search" id="a-type" onchange="AS.type=this.value">${['Quiz', 'Activity', 'Project', 'Essay', 'Report'].map(t => `<option>${t}</option>`).join('')}</select></label>
       <label>Deadline<input type="date" class="search" id="a-due" onchange="AS.due=this.value"></label>
       <label>Total points<input type="number" min="1" max="1000" class="search" id="a-pts" oninput="AS.pts=+this.value"></label></div>
-    <textarea class="search" id="a-x" rows="3" placeholder="Instructions / description" style="resize:vertical" oninput="AS.x=this.value"></textarea>
-    <div class="tabs" style="justify-content:flex-start"><button class="tab" id="m-file" onclick="setAMode('file')">📎 Upload a file</button><button class="tab" id="m-online" onclick="setAMode('online')">✍️ Build on the website</button></div>
+    <textarea class="search" id="a-x" rows="3" placeholder="Instructions / description" style="resize:vertical;display:block;width:100%;min-height:88px;flex:0 0 auto" oninput="AS.x=this.value"></textarea>
+    <small style="opacity:.65">Add a file, build questions on the website, or include both.</small>
     <div id="a-file"><label class="btn ghost" style="cursor:pointer">📎 Choose file<input type="file" hidden accept="${ACC}" onchange="pickAF(this.files[0]);this.value=''"></label><div id="a-fchip"></div></div>
-    <div id="a-online" style="display:none;flex-direction:column;gap:8px"><div id="qs" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div id="a-online" style="display:flex;flex-direction:column;gap:8px"><label class="cc" style="justify-content:flex-start;font-weight:600"><input type="checkbox" id="a-shuffle" onchange="AS.shuffleAnswers=this.checked"> Shuffle multiple-choice answers for students</label>
+      <div id="qs" style="display:flex;flex-direction:column;gap:8px"></div>
       <div class="cc" style="flex-wrap:wrap"><button class="btn ghost" onclick="addQ('mc')">+ Multiple choice</button><button class="btn ghost" onclick="addQ('sa')">+ Short answer</button><button class="btn ghost" onclick="addQ('pg')">+ Paragraph</button></div></div>
     <div class="ctrl" style="margin:6px 0"><button class="btn ghost" onclick="closeAsg()">Cancel</button><button class="btn" onclick="saveAsg()">Save</button></div>
   </div></div></div>
@@ -198,42 +199,57 @@ addEventListener('keydown', e => { if (e.key === 'Escape') { closeAsg(); closeLe
 
 /* ----- assignment editor ----- */
 let AS = null, ASid = '';
-const newAssign = sid => { ASid = sid; AS = {id:0, t:'', type:'Quiz', x:'', due:'', pts:20, mode:'file', file:null, qs:[]}; openAsg(); };
+const newAssign = sid => { ASid = sid; AS = {id:0, t:'', type:'Quiz', x:'', due:'', pts:20, mode:'file', file:null, qs:[], shuffleAnswers:false}; openAsg(); };
 const editAssign = (sid, id) => { ASid = sid; AS = JSON.parse(JSON.stringify(TD[sid].as.find(a => a.id == id))); openAsg(); };
 const openAsg = () => {
   $('#a-h').textContent = AS.id ? 'Edit assignment' : 'New assignment';
-  $('#a-t').value = AS.t; $('#a-type').value = AS.type; $('#a-due').value = AS.due; $('#a-x').value = AS.x;
-  setAMode(AS.mode); showAF(); renderQs();
+  $('#a-t').value = AS.t; $('#a-type').value = AS.type; $('#a-due').value = AS.due; $('#a-due').min = iso(new Date()); $('#a-x').value = AS.x;
+  AS.shuffleAnswers = !!AS.shuffleAnswers; $('#a-shuffle').checked = AS.shuffleAnswers; showAF(); renderQs();
   $('#asgmod').classList.add('open');
 };
 const closeAsg = () => $('#asgmod').classList.remove('open');
-const setAMode = m => {
-  AS.mode = m;
-  $('#m-file').classList.toggle('on', m == 'file'); $('#m-online').classList.toggle('on', m == 'online');
-  $('#a-file').style.display = m == 'file' ? '' : 'none'; $('#a-online').style.display = m == 'online' ? 'flex' : 'none';
-  sumPts();
-};
 const sumPts = () => {
   const p = $('#a-pts');
-  if (AS.mode == 'online') AS.pts = AS.qs.reduce((n, q) => n + (+q.pts || 0), 0);
-  p.readOnly = AS.mode == 'online'; p.value = AS.pts;
+  if (AS.qs.length) AS.pts = AS.qs.reduce((n, q) => n + (+q.pts || 0), 0);
+  p.readOnly = AS.qs.length > 0; p.value = AS.pts;
 };
 const showAF = () => { $('#a-fchip').innerHTML = AS.file ? fileChip(AS.file) : '<small style="opacity:.65">No file chosen yet</small>'; };
 const pickAF = f => readFile(f, o => { AS.file = o; showAF(); });
-const addQ = t => { AS.qs.push(t == 'mc' ? {t, q:'', pts:5, o:['', '', '', ''], a:0} : {t, q:'', pts:5, o:[], a:0}); renderQs(); };
-const delQ = i => { AS.qs.splice(i, 1); renderQs(); };
+const addQ = t => { AS.qs.push(t == 'mc' ? {t, q:'', pts:5, o:['', '', '', ''], a:null} : {t, q:'', pts:5, o:[], a:0}); renderQs(); };
+const delQ = i => {
+  AS.qs.splice(i, 1);
+  AS.qs.forEach(q => {
+    if (q.reuseFrom === i) delete q.reuseFrom;
+    else if (Number.isInteger(q.reuseFrom) && q.reuseFrom > i) q.reuseFrom--;
+  });
+  renderQs();
+};
+// Copies only filled option text so the target question keeps its own correct-answer selection.
+const reuseChoices = (i, sourceIndex) => {
+  const source = AS.qs[sourceIndex], target = AS.qs[i];
+  if (!source || !target || source.t != 'mc' || target.t != 'mc') return;
+  const choices = source.o.filter(o => String(o).trim());
+  if (choices.length < 2) return toast('The source question needs at least two filled choices.');
+  target.o = choices; target.a = null; target.reuseFrom = sourceIndex; renderQs();
+};
+// Returns a copied question to its own editable answer configuration.
+const resetQChoices = i => { delete AS.qs[i].reuseFrom; renderQs(); };
 const addOpt = i => { if (AS.qs[i].o.length < 6) { AS.qs[i].o.push(''); renderQs(); } };
 const delOpt = (i, j) => {
   const q = AS.qs[i]; if (q.o.length <= 2) return toast('A question needs at least 2 options');
-  q.o.splice(j, 1); if (q.a >= q.o.length || q.a == j) q.a = 0; renderQs();
+  q.o.splice(j, 1);
+  if (q.a === j) q.a = null; else if (Number.isInteger(q.a) && q.a > j) q.a--;
+  renderQs();
 };
 const renderQs = () => {
   $('#qs').innerHTML = AS.qs.length ? AS.qs.map((q, i) => `<div class="qcard">
     <div class="qhd"><span>Q${i + 1} • ${QN[q.t]}</span><span class="cc"><input class="search" type="number" min="1" value="${q.pts}" title="Points" onchange="AS.qs[${i}].pts=+this.value||1;sumPts()"><button class="btn ghost" onclick="delQ(${i})">🗑️</button></span></div>
     <input class="search" placeholder="Type your question" value="${esc(q.q)}" oninput="AS.qs[${i}].q=this.value">
-    ${q.t == 'mc' ? q.o.map((o, j) => `<div class="orow"><input type="radio" name="r${i}" ${q.a == j ? 'checked' : ''} title="Correct answer" onchange="AS.qs[${i}].a=${j}">
-      <input class="search" placeholder="Option ${j + 1}" value="${esc(o)}" oninput="AS.qs[${i}].o[${j}]=this.value"><button class="btn ghost" onclick="delOpt(${i},${j})">✕</button></div>`).join('')
-      + `<button class="btn ghost" onclick="addOpt(${i})">+ Add option</button><small style="opacity:.65">Select the circle next to the correct answer.</small>`
+    ${q.t == 'mc' ? `<label class="fgrid" style="grid-template-columns:minmax(0,1fr)"><span>Copy options from another question</span><select class="search" onchange="if(this.value==='own')resetQChoices(${i});else if(this.value!=='')reuseChoices(${i},+this.value)"><option value="own" ${q.reuseFrom == null ? 'selected' : ''}>Use this question's options</option>${AS.qs.map((source, j) => source.t == 'mc' && j != i ? `<option value="${j}" ${q.reuseFrom === j ? 'selected' : ''}>Copy options from Q${j + 1}</option>` : '').join('')}</select></label>` +
+      (q.reuseFrom != null ? `<small>Options copied from Q${q.reuseFrom + 1}. Select the correct answer for this question.</small>` : '') +
+      q.o.map((o, j) => `<div class="orow"><input type="radio" name="r${i}" ${q.a === j ? 'checked' : ''} title="Correct answer" onchange="AS.qs[${i}].a=${j}">
+        <input class="search" placeholder="Option ${j + 1}" value="${esc(o)}" oninput="AS.qs[${i}].o[${j}]=this.value"><button class="btn ghost" onclick="delOpt(${i},${j})">✕</button></div>`).join('')
+        + `<button class="btn ghost" onclick="addOpt(${i})">+ Add option</button><small style="opacity:.65">Select the circle next to the correct answer.</small>`
       : `<small style="opacity:.65">${q.t == 'sa' ? 'Students type a short answer.' : 'Students write a longer answer.'}</small>`}</div>`).join('')
     : '<p class="empty">No questions yet. Add one below ⬇️</p>';
   sumPts();
@@ -242,18 +258,18 @@ const saveAsg = () => {
   const a = AS;
   if (!a.t.trim()) return toast('Please add a title ✍️');
   if (!a.due) return toast('Please pick a deadline 📅');
-  if (a.mode == 'file' && !a.file) return toast('Please choose a file 📎');
-  if (a.mode == 'online') {
-    if (!a.qs.length) return toast('Add at least one question ❓');
+  if (a.due < iso(new Date())) return toast('The deadline must be today or a future date.');
+  if (!a.file && !a.qs.length) return toast('Add a file or at least one question.');
+  if (a.qs.length) {
     for (const [i, q] of a.qs.entries()) {
       if (!q.q.trim()) return toast(`Question ${i + 1} is empty`);
       if (q.t == 'mc' && q.o.filter(o => o.trim()).length < 2) return toast(`Question ${i + 1} needs at least 2 options`);
-      if (q.t == 'mc' && !q.o[q.a].trim()) return toast(`Question ${i + 1}: the correct answer is empty`);
+      if (q.t == 'mc' && (!Number.isInteger(q.a) || !q.o[q.a]?.trim())) return toast(`Question ${i + 1}: select the correct answer.`);
     }
   }
   if (!(a.pts > 0)) return toast('Points must be more than 0');
   a.t = a.t.trim();
-  if (a.mode == 'file') a.qs = []; else a.file = null;
+  a.mode = a.file && a.qs.length ? 'mixed' : a.qs.length ? 'online' : 'file';
   const L = TD[ASid].as;
   if (!a.id) { a.id = Date.now(); L.push(a); } else L[L.findIndex(x => x.id == a.id)] = a;
   const ok = saveTD(); closeAsg(); route();
@@ -295,6 +311,23 @@ const saveLes = () => {
 /* ----- viewer (assignment or lesson) ----- */
 const fileBlock = f => !f ? '' : fileChip(f) + (f.u ? `<a class="btn" href="${f.u}" download="${esc(f.n)}">⬇️ Download</a>` : '<small style="opacity:.65">No preview in this demo.</small>')
   + (f.u && /pdf$/i.test(f.n) ? '<iframe class="vpdf" id="pdfprev" title="PDF preview"></iframe>' : '');
+// Identifies assignments that include website-built questions, including mixed assignments.
+const hasOnlineQs = a => Array.isArray(a.qs) && a.qs.length > 0;
+// Identifies assignments that include an uploaded file.
+const hasFileContent = a => !!a.file;
+// Returns the content type label used in assignment lists and details.
+const assignmentMode = a => hasOnlineQs(a) && hasFileContent(a) ? 'File + Online' : hasOnlineQs(a) ? 'Online' : 'File';
+// Builds a stable shuffled answer order for assignment previews without changing the saved answer key.
+const shuffledMcOptions = (a, q, questionIndex) => {
+  const options = q.o.map((text, index) => ({text, index}));
+  let seed = Array.from(`${a.id}:${questionIndex}`).reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
+  for (let i = options.length - 1; i > 0; i--) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const j = seed % (i + 1); [options[i], options[j]] = [options[j], options[i]];
+  }
+  if (options.length > 1 && options.every((option, index) => option.index === index)) options.reverse();
+  return options;
+};
 const showV = (head, html, file, onEdit, kind, sid, id) => {
   $('#v-h').textContent = head; $('#v-b').innerHTML = html;
   if (file && file.u && /pdf$/i.test(file.n)) toBlobUrl(file.u).then(b => { const p = $('#pdfprev'); if (p) p.src = b; });
@@ -307,12 +340,15 @@ const showV = (head, html, file, onEdit, kind, sid, id) => {
 };
 const closeV = () => { $('#viewmod').classList.remove('open'); $('#v-b').innerHTML = ''; };
 const viewA = (sid, id) => {
-  const a = TD[sid].as.find(x => x.id == id);
+  const a = TD[sid].as.find(x => x.id == id), hasQs = hasOnlineQs(a);
+  const questionHtml = hasQs ? a.qs.map((q, i) => {
+    const options = q.t == 'mc' ? (a.shuffleAnswers ? shuffledMcOptions(a, q, i) : q.o.map((text, index) => ({text, index}))) : [];
+    return `<div class="vq"><b>Q${i + 1}. ${esc(q.q)}</b><small>${QN[q.t]} • ${q.pts} pts</small>${q.t == 'mc'
+      ? options.map((option, j) => `<div class="${option.index == q.a ? 'ok' : ''}">${option.index == q.a ? '✓' : '◯'} ${esc(option.text)}</div>`).join('') : ''}</div>`;
+  }).join('') : '';
   showV(a.type + ' • ' + secOf(sid).name,
-    `<h2 class="atitle">${esc(a.t)}</h2><div class="ameta"><span class="chip ${a.mode == 'online' ? 'a' : 'n'}">${a.mode == 'online' ? 'Online' : 'File'}</span>Due ${fdate(a.due)} • ${a.pts} pts</div>
-     ${a.x ? `<p class="afull">${esc(a.x)}</p>` : ''}` +
-    (a.mode == 'file' ? fileBlock(a.file) : a.qs.map((q, i) => `<div class="vq"><b>Q${i + 1}. ${esc(q.q)}</b><small>${QN[q.t]} • ${q.pts} pts</small>${
-      q.t == 'mc' ? q.o.map((o, j) => `<div class="${j == q.a ? 'ok' : ''}">${j == q.a ? '✓' : '○'} ${esc(o)}</div>`).join('') : ''}</div>`).join('')),
+    `<h2 class="atitle">${esc(a.t)}</h2><div class="ameta"><span class="chip ${hasQs ? 'a' : 'n'}">${assignmentMode(a)}</span>Due ${fdate(a.due)} • ${a.pts} pts</div>
+     ${a.x ? `<p class="afull">${esc(a.x)}</p>` : ''}${a.shuffleAnswers ? '<small style="opacity:.7">Multiple-choice answers are shown in shuffled order.</small>' : ''}` + fileBlock(a.file) + questionHtml,
     a.file, () => editAssign(sid, id), 'as', sid, id);
 };
 const viewL = (sid, id) => {
@@ -331,7 +367,7 @@ Object.assign(V, {
       <div class="panel"><h2>Select a section</h2><div class="list" style="max-height:none">${mySections.map(s =>
         `<div class="row clk" onclick="location.hash='#tsec/${s.id}'"><div>${s.ico} ${s.name}<small>Grade ${s.grade} • ${s.subject}</small><small>${TD[s.id].as.length} assignments • ${TD[s.id].ls.length} lessons</small></div><span class="chip a">Open</span></div>`).join('')}</div></div>
       <div class="panel"><h2>Activities</h2><div class="list">${all.length ? all.map(({a, s}) =>
-        `<div class="row clk" onclick="viewA('${s.id}',${a.id})"><div>${esc(a.t)}<small>${s.name} • Due ${fdate(a.due)}</small></div><span class="chip ${a.mode == 'online' ? 'a' : 'n'}">${a.mode == 'online' ? 'Online' : 'File'}</span></div>`).join('')
+        `<div class="row clk" onclick="viewA('${s.id}',${a.id})"><div>${esc(a.t)}<small>${s.name} • Due ${fdate(a.due)}</small></div><span class="chip ${hasOnlineQs(a) ? 'a' : 'n'}">${assignmentMode(a)}</span></div>`).join('')
         : '<p class="empty">No activities yet. Open a section to add one.</p>'}</div></div>
     </div></div>`;
   },
@@ -342,7 +378,7 @@ Object.assign(V, {
       <div class="panel"><h2 style="font-size:1.4rem">${s.name}</h2><p>${s.subject}<br>Grade ${s.grade} • ${s.students} students</p><div class="art">${s.ico}</div></div>
       <div class="panel"><div class="hd"><h2 style="margin:0">Assignments</h2><button class="btn" onclick="newAssign('${s.id}')">+ New</button></div>
         <div class="list" style="margin-top:12px">${as.length ? as.map(a =>
-          `<div class="row clk" onclick="viewA('${s.id}',${a.id})"><div>${esc(a.t)}<small>${a.type} • Due ${fdate(a.due)} • ${a.pts} pts</small></div><span class="chip ${a.mode == 'online' ? 'a' : 'n'}">${a.mode == 'online' ? 'Online' : 'File'}</span></div>`).join('')
+          `<div class="row clk" onclick="viewA('${s.id}',${a.id})"><div>${esc(a.t)}<small>${a.type} • Due ${fdate(a.due)} • ${a.pts} pts</small></div><span class="chip ${hasOnlineQs(a) ? 'a' : 'n'}">${assignmentMode(a)}</span></div>`).join('')
           : '<p class="empty">No assignments yet. Tap + New.</p>'}</div></div>
       <div class="panel"><div class="hd"><h2 style="margin:0">Lessons</h2><button class="btn" onclick="newLesson('${s.id}')">+ New</button></div>
         <div class="list" style="margin-top:12px">${d.ls.length ? d.ls.map(l =>
@@ -519,17 +555,27 @@ const subOf = (a, st) => {
   const due = new Date(a.due + 'T23:59:00').getTime();
   const at = Math.min(due - (h % 3) * 864e5, Date.now() - (h % 48 + 1) * 36e5);
   return {at,
-    ans:a.mode == 'online' ? a.qs.map((q, i) => q.t == 'mc' ? (hs(h + ':' + i) % 3 ? q.a : (q.a + 1) % q.o.length) : q.t == 'sa' ? 'Sample short answer.' : 'Sample paragraph answer written by the student.') : null,
-    file:a.mode == 'file' ? {n:`${st.n.split(' ').pop().toLowerCase()}-activity.pdf`} : null};
+    ans:hasOnlineQs(a) ? a.qs.map((q, i) => q.t == 'mc' ? (hs(h + ':' + i) % 3 ? q.a : (q.a + 1) % q.o.length) : q.t == 'sa' ? 'Sample short answer.' : 'Sample paragraph answer written by the student.') : null,
+    file:hasFileContent(a) ? {n:`${st.n.split(' ').pop().toLowerCase()}-activity.pdf`} : null};
 };
 const sugg = (a, sub) => a.qs.reduce((n, q, i) => n + (q.t == 'mc' && sub.ans[i] == q.a ? +q.pts : 0), 0); // auto-check for multiple choice
+// Totals points earned from configured multiple-choice answer keys.
+const autoMcScore = (a, sub) => hasOnlineQs(a) && sub ? sugg(a, sub) : 0;
+// Checks whether an assignment still needs a teacher to grade subjective responses.
+const needsManualScore = a => !hasOnlineQs(a) || a.qs.some(q => q.t != 'mc');
 const findA = aid => { for (const sc of allSecs()) { const a = asOf(sc.id).find(x => x.id == aid); if (a) return {a, sc}; } };
 
 // grades you give (saved in this browser for the demo)
 let GR = {};
 try { GR = JSON.parse(localStorage.getItem('acadex_t_grades') || '{}'); } catch (e) {}
 const saveGR = () => { try { localStorage.setItem('acadex_t_grades', JSON.stringify(GR)); } catch (e) {} };
-const grOf = (a, st) => a.past ? (subOf(a, st) ? {s:Math.round(a.pts * (55 + hs(a.id + ':' + st.id) % 45) / 100), c:''} : null) : ((GR[a.id] || {})[st.id] || null);
+const grOf = (a, st) => {
+  if (a.past) return subOf(a, st) ? {s:Math.round(a.pts * (55 + hs(a.id + ':' + st.id) % 45) / 100), c:''} : null;
+  const saved = (GR[a.id] || {})[st.id], sub = subOf(a, st);
+  if (sub && hasOnlineQs(a) && !needsManualScore(a)) return {s:autoMcScore(a, sub), c:'', auto:true};
+  if (saved) return saved;
+  return null;
+};
 
 // OUTPUT AVERAGE = average of the outputs graded on ACADEX only (points-weighted). It is NOT the official final grade.
 const avgOf = (as, st) => {
@@ -551,35 +597,37 @@ document.body.insertAdjacentHTML('beforeend', `<div class="modal" id="gmod" oncl
   <div class="mhd"><b id="g-h"></b><button class="btn ghost" onclick="closeG()">✕</button></div>
   <div class="mbody" id="g-b"></div>
   <div style="padding:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px">
-    <div class="cc" style="flex-wrap:wrap"><label class="cc" style="font-weight:600">Score <input class="search" id="g-s" type="number" min="0" step="0.5" style="width:90px"><span id="g-max"></span></label>
-      <button class="btn ghost" id="g-sug" onclick="useSug()">Use suggested</button></div>
+    <div class="cc" style="flex-wrap:wrap"><label class="cc" style="font-weight:600">Manual points <input class="search" id="g-s" type="number" min="0" step="0.5" style="width:90px"><span id="g-max"></span></label></div>
+    <small id="g-auto" style="opacity:.7"></small>
     <textarea class="search" id="g-c" rows="2" placeholder="Comment for the student (optional)" style="resize:vertical"></textarea>
     <div class="ctrl" style="margin:0"><button class="btn ghost" onclick="closeG()">Cancel</button><button class="btn" id="g-save" onclick="saveG()">Save grade</button></div>
   </div></div></div>`);
 addEventListener('keydown', e => { if (e.key === 'Escape') closeG(); });
 let GG = null;
 const closeG = () => $('#gmod').classList.remove('open');
-const useSug = () => { $('#g-s').value = GG.sug; };
 const openG = (aid, stid) => {
   const {a, sc} = findA(aid), st = rosterOf(sc.id).find(x => x.id == stid), sub = subOf(a, st), g = grOf(a, st), ro = !!a.past;
-  GG = {a, st, sug:a.mode == 'online' ? sugg(a, sub) : null};
+  const mcScore = autoMcScore(a, sub), mcMax = hasOnlineQs(a) ? a.qs.filter(q => q.t == 'mc').reduce((n, q) => n + (+q.pts || 0), 0) : 0;
+  const manualMax = hasOnlineQs(a) ? a.qs.filter(q => q.t != 'mc').reduce((n, q) => n + (+q.pts || 0), 0) : a.pts;
+  const manualScore = g ? (g.manualS ?? Math.max(0, g.s - mcScore)) : 0;
+  GG = {a, st, mcScore, mcMax, manualMax};
   $('#g-h').textContent = `${st.n} • ${st.id}`;
-  $('#g-b').innerHTML = `<h2 class="atitle">${esc(a.t)}</h2><div class="ameta"><span class="chip n">${sc.name}</span>${a.type} • ${a.pts} pts • Submitted ${fts(sub.at)}${ro ? ' ' + chipH('x', 'Past term, read-only') : ''}</div>` + (a.mode == 'file'
-    ? `<p class="afull">The student submitted a file:</p>${fileChip({n:sub.file.n, s:0})}<small style="opacity:.65">Demo file: real files will open here once the backend is ready.</small>`
-    : a.qs.map((q, i) => { const an = sub.ans[i]; return `<div class="vq"><b>Q${i + 1}. ${esc(q.q)}</b><small>${QN[q.t]} • ${q.pts} pts</small>${q.t == 'mc'
-        ? `<div class="${an == q.a ? 'ok' : ''}">${an == q.a ? '✓' : '✗'} ${esc(q.o[an] ?? '—')}</div>${an == q.a ? '' : `<small>Correct answer: ${esc(q.o[q.a])}</small>`}`
-        : `<div>${esc(an)}</div>`}</div>`; }).join('')
-      + `<small style="display:block;opacity:.65;margin-top:8px">Multiple choice is auto-checked (suggested ${GG.sug} / ${a.pts}). Please check short answers and paragraphs yourself.</small>`);
-  $('#g-s').value = g ? g.s : ''; $('#g-s').max = a.pts; $('#g-max').textContent = '/ ' + a.pts; $('#g-c').value = g ? g.c : '';
-  ['g-s', 'g-c'].forEach(id => $('#' + id).disabled = ro);
+  const submittedFile = hasFileContent(a) ? `${fileChip({n:sub.file.n, s:0})}<small style="opacity:.65">Demo file: real files will open here once the backend is ready.</small>` : '';
+  const submittedQuestions = hasOnlineQs(a) ? a.qs.map((q, i) => { const an = sub.ans[i]; return `<div class="vq"><b>Q${i + 1}. ${esc(q.q)}</b><small>${QN[q.t]} • ${q.pts} pts</small>${q.t == 'mc'
+    ? `<div class="${an == q.a ? 'ok' : ''}">${an == q.a ? '✓' : '×'} ${esc(q.o[an] ?? '—')}</div>${an == q.a ? '' : `<small>Correct answer: ${esc(q.o[q.a])}</small>`}`
+    : `<div>${esc(an)}</div>`}</div>`; }).join('') : '';
+  $('#g-b').innerHTML = `<h2 class="atitle">${esc(a.t)}</h2><div class="ameta"><span class="chip n">${sc.name}</span>${a.type} • ${a.pts} pts • Submitted ${fts(sub.at)}${ro ? ' ' + chipH('x', 'Past term, read-only') : ''}</div>${submittedFile}${submittedQuestions}`;
+  $('#g-s').value = manualScore; $('#g-s').max = manualMax; $('#g-max').textContent = '/ ' + manualMax; $('#g-c').value = g ? g.c : '';
+  $('#g-auto').textContent = mcMax ? `Auto-graded multiple choice: ${mcScore} / ${mcMax} points. Total after manual grading: ${mcScore} + your score.` : '';
+  $('#g-s').disabled = ro || manualMax === 0; $('#g-c').disabled = ro;
   $('#g-save').style.display = ro ? 'none' : '';
-  $('#g-sug').style.display = GG.sug === null || ro ? 'none' : '';
   $('#gmod').classList.add('open');
 };
 const saveG = () => {
-  const v = $('#g-s').value, s = +v;
-  if (v === '' || isNaN(s) || s < 0 || s > GG.a.pts) return toast(`Enter a score from 0 to ${GG.a.pts}`);
-  (GR[GG.a.id] = GR[GG.a.id] || {})[GG.st.id] = {s, c:$('#g-c').value.trim(), at:Date.now()};
+  const v = $('#g-s').value, manualS = v === '' ? 0 : +v;
+  if (isNaN(manualS) || manualS < 0 || manualS > GG.manualMax) return toast(`Enter manual points from 0 to ${GG.manualMax}`);
+  const s = GG.mcScore + manualS;
+  (GR[GG.a.id] = GR[GG.a.id] || {})[GG.st.id] = {s, mcS:GG.mcScore, manualS, c:$('#g-c').value.trim(), at:Date.now()};
   saveGR(); closeG(); route(); toast('Grade saved ✅');
 };
 
@@ -701,16 +749,21 @@ try{
     ? `<div class="row"><span>🎓 Adviser of</span><b>${advises(TID).map(id => esc(secName(id))).join(', ')}</b></div>` : ''}<div class="row"><span>Sections</span>`);
 } catch (e) { console.error('Teacher connect block failed:', e); }
 
-/* ---------- One "Upload a file" button (no separate "Choose file") ---------- */
+/* ---------- Upload file controls ---------- */
 (() => {
-  const fix = (tabId, boxId, chipId, isFile, setMode, getFile) => {
-    const box = $('#' + boxId), lab = box.querySelector('label.btn'), inp = lab.querySelector('input[type=file]');
-    box.appendChild(inp); lab.remove();   // keep the hidden file picker, drop the extra visible button
-    box.insertAdjacentHTML('beforeend', '<small style="display:block;opacity:.65">Tap "Upload a file" again to change the file.</small>');
-    $('#' + tabId).onclick = () => { const was = isFile(); setMode(); if (was || !getFile()) inp.click(); };   // opens the file picker
-  };
-  fix('m-file', 'a-file', 'a-fchip', () => AS.mode == 'file', () => setAMode('file'), () => AS.file);
-  fix('k-file', 'l-file', 'l-fchip', () => LS.kind == 'file', () => setLKind('file'), () => LS.file);
+  const assignmentFile = $('#a-file'), fileInput = assignmentFile.querySelector('input[type=file]');
+  const fileLabel = assignmentFile.querySelector('label.btn');
+  const upload = document.createElement('button'); upload.type = 'button'; upload.className = 'btn ghost'; upload.textContent = 'Upload a file';
+  // Opens the assignment file picker while leaving website questions available.
+  upload.onclick = () => fileInput.click();
+  assignmentFile.appendChild(fileInput); fileLabel.remove(); assignmentFile.insertBefore(upload, assignmentFile.firstChild);
+  assignmentFile.insertAdjacentHTML('beforeend', '<small style="display:block;opacity:.65">Tap "Upload a file" to add or replace the file.</small>');
+  const lessonFile = $('#l-file'), lessonInput = lessonFile.querySelector('input[type=file]');
+  const lessonTab = $('#k-file');
+  const lessonLabel = lessonFile.querySelector('label.btn');
+  lessonFile.appendChild(lessonInput); lessonLabel.remove();
+  // Opens the lesson file picker when its existing upload tab is selected.
+  lessonTab.onclick = () => { const wasFile = LS.kind == 'file'; setLKind('file'); if (wasFile || !LS.file) lessonInput.click(); };
 })();
   /* NEXT BLOCKS GO ABOVE THIS LINE */
 

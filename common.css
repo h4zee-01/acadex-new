@@ -171,6 +171,7 @@
 .mhd{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;background:var(--soft);border-bottom:1px solid var(--line)}
 .tnow{font-size:.8rem;text-align:right;opacity:.8}
 .mbody{overflow-y:auto;padding:6px 14px 14px}
+.assignment-body{min-height:0}
 .mbody .tbl th{position:sticky;top:0;background:#fff;z-index:1}
 @media(max-width:800px){
   .tgrid{grid-template-columns:1fr}
