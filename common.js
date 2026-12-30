@@ -1,16 +1,28 @@
-/* ---------- LOGIN GUARD (demo: Supabase will do the real check) ---------- */
+/* ---------- LOGIN GUARD (Supabase) ---------- */
 const getSession = () => {
   try { const s = JSON.parse(localStorage.getItem('acadex_session') || 'null'); return s && s.exp > Date.now() ? s : null; } catch (e) { return null; }
 };
 const SESSION = getSession(), NEED = document.body.dataset.role;
-// 🔒 SECURITY START (guard) ------------------------------------------------
-// To turn security back ON: delete the DEV BYPASS line below, then delete the lines that say /* and */ around this part.
-/*
-if (NEED && (!SESSION || SESSION.role !== NEED)) location.replace('index.html');   // wrong role or not logged in
-else document.body.hidden = false;
-*/
-// 🔒 SECURITY END ----------------------------------------------------------
-document.body.hidden = false;   // ⚠️ DEV BYPASS: delete this line when the guard is back
+
+// Clears the local cache, signs out of Supabase and returns to the login page
+const kickOut = async () => {
+  localStorage.removeItem('acadex_session');
+  try { await sb.auth.signOut(); } catch (e) {}
+  location.replace('index.html');
+};
+
+// The page stays hidden until Supabase confirms a valid session AND the real role matches this page
+(async () => {
+  try {
+    if (!NEED) { document.body.hidden = false; return; }
+    if (!SESSION) return kickOut();
+    const {data:{session}} = await sb.auth.getSession();
+    if (!session) return kickOut();
+    const {data:p, error} = await sb.from('profiles').select('role,active').eq('id', session.user.id).single();
+    if (error || !p || !p.active || p.role !== NEED) return kickOut();
+    document.body.hidden = false;
+  } catch (e) { kickOut(); }
+})();
 
 /* ===== common.js: shared by the student, teacher (and later admin) pages ===== */
 const $ = s => document.querySelector(s);
@@ -491,8 +503,9 @@ function route() {
 addEventListener('hashchange', route);
 
 /* ---------- LOG OUT ---------- */
-const logout = () => { localStorage.removeItem('acadex_session'); location.replace('index.html'); };
+const logout = async () => { localStorage.removeItem('acadex_session'); try { await sb.auth.signOut(); } catch (e) {} location.replace('index.html'); };
 mb[4].onclick = () => { if (confirm('Log out of ACADEX?')) logout(); };
+
 
 /* ---------- Colors come only from themes: forget any custom colors saved earlier ---------- */
 {

@@ -25,7 +25,6 @@
      {id:'sci', name:'Tagalog', ico:'🔬', desc:'Foundations of physics and chemistry.',
      lessons:['Lesson 1: Matter','Lesson 2: Energy'],
      tasks:[mk('Lab Report 1','Report',-2), mk('Chapter Quiz','Quiz',5)]},
-
   ];
 
   /* ---------- HELPERS ---------- */

@@ -246,3 +246,31 @@ Files touched by these chat suggestions: common.js, common.css, teacher-dashboar
 - Kept the existing Teacher ID separate and relabeled the existing teacher email field as Email address. Teacher email continues to load/save through its existing `email` property.
 - Both forms use email input types and the existing optional-email format validation convention. No password field, Supabase authentication, account provisioning, or Supabase configuration changes were made.
 - Testing: `node --check admin-dashboard.js` and `git diff --check` passed. Manual browser form testing remains pending.
+
+## 2026-12-30 — Database schema and tester accounts (backend, by Claude)
+- Files affected: none in the repo (changes were made in Supabase SQL only).
+- Created tables with row-level security: `terms`, `profiles` (shared by all roles, linked to `auth.users`), `student_details`, `teacher_details`, `sections`, `section_subjects`, `teaching_assignments`, `audit_log`. Helper functions: `my_role()`, `teaches_section()`, `teaches_student()`, `my_first_term_order()`.
+- Seeded sample school data matching data.js (3 terms, 5 sections, 30 subjects) and 25 tester accounts flagged `is_demo`: `admin01`, `teacher01`–`teacher04`, `student01`–`student20`. Login ID becomes `<id>@acadex.local`. The shared sample password is given to testers privately and must never be written in the repo.
+- Rules: the browser cannot edit `profiles` or roles; account creation, archive and delete will go through admin-only Edge Functions. Roles always come from the `profiles` table, never from user_metadata. Public sign-up is disabled.
+- Remaining: tables for schedules, events, assignments, lessons, submissions, grades, announcements; Edge Functions; migrating each dashboard from data.js/localStorage to Supabase.
+- Frontend (Codex): do not change the schema, auth or RLS. Use the global `sb` client only when asked. Tester IDs (student01, teacher01…) are not the demo IDs in data.js (2025-00123, T-2025-014), so the dashboards still show demo data until each page is migrated.
+
+## 2026-12-30 — Supabase login wired (backend, by Claude)
+- Files affected: `login-page.js` (rewritten), `common.js` (top guard + logout), `index.html` (demo accounts box removed).
+- Login uses Supabase Auth (ID → id@acadex.local, or email). Real role comes from `profiles`; DEV BYPASS removed. Guard verifies the Supabase session + role before showing a dashboard.
+- Dashboards still read demo data from data.js; migration is page by page.
+- Frontend (Codex): do not edit the login or guard code; keep UI changes separate.
+
+## 2026-12-30 — Table permissions (grants) fix (backend, by Claude)
+- Files affected: none in the repo (Supabase SQL only).
+- Problem: after SQL A recreated the tables, the API roles had no table permissions, so the browser got 403 on `profiles`.
+- Fix: granted usage/select/insert/update/delete on public tables to `authenticated` (RLS still decides the rows), full access to `service_role`, nothing to `anon`; revoked insert/update/delete on `profiles` for `authenticated`; set default privileges for future tables.
+- Rule: every new table needs RLS enabled plus explicit policies; the grants are already covered by the default privileges.
+- Frontend (Codex): nothing to change.
+
+## 2026-12-30 — Schedules, events and announcements tables (backend, by Claude)
+- Files affected: none in the repo (Supabase SQL only).
+- Created `periods`, `rooms`, `class_schedule`, `exam_schedule`, `events`, `announcements` (with RLS); added `ico` to `sections`. Seeded periods, 26 rooms, 11 events and a sample class schedule.
+- Students see only their own section's schedule and only events of terms they may see; teachers/admin see all. Admin writes everything; teachers manage only their own 'teacher' announcements.
+- `exam_schedule` is empty until the admin Schedules page is connected.
+- Frontend (Codex): no changes yet. These pages still read data.js until migrated.
