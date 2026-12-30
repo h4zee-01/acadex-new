@@ -183,3 +183,66 @@ This update supersedes the previous follow-up's description that copied question
 - New MC questions start without a preselected correct option. Deleting an option clears or adjusts that question's selected index safely.
 - Enabled shuffle continues to reorder options in the assignment details preview and keeps the correct marker associated with the original option. The separate student demo still does not consume teacher-created assignments.
 - Testing: `node --check teacher-dashboard.js` and `git diff --check` passed. Browser interaction testing remains pending.
+
+## 2026-12-30 — Fixed dashboard side-list expansion and mobile account actions
+
+- Files affected by this update: `common.js`, `teacher-dashboard.js`, `admin-dashboard.js`, `development_log.md`.
+- Student My Courses and Teacher My Sections lists now keep a 440px maximum scroll viewport. Show more expands the contents inside the list, preserving the panel's initial height and four-item layout.
+- Removed Archive, Auto archive, and Delete controls from each account row. Selecting account checkboxes shows a wrapping action bar above the table with Archive selected, Auto archive selected, Restore selected (when archived accounts are selected), Delete selected, and Export selected. The toolbar wraps at narrow widths.
+- Added bulk restore so moving row actions does not remove account recovery. Delete selected still presents a confirmation describing the selected account count and local related-data handling.
+- This latest request supersedes the earlier handoff note that bulk permanent deletion was intentionally absent. Bulk deletion is now exposed in the Accounts selection toolbar, with confirmation.
+- `student-dashboard.js` already contained the user's sample-array edit and was not modified as part of this update.
+- Testing: `node --check common.js`, `node --check teacher-dashboard.js`, `node --check admin-dashboard.js`, and `git diff --check` passed. Manual browser testing at narrow screen widths remains pending.
+
+## 2026-12-30 — Removed temporary student course sample marker
+
+- Files affected: `student-dashboard.js`, `development_log.md`.
+- Inspected the current sample course array. The duplicate temporary course object was already absent; removed its leftover `//added a sample value here` marker so the array contains only the original four courses.
+- Kept the 440px side-list scroll viewport so later real courses reveal Show more without increasing the panel height.
+- Testing: `node --check student-dashboard.js` and `git diff --check` passed.
+
+## 2026-12-29 — Claude (chat only: Claude cannot edit project files; all code below was given in chat and applied by Bry)
+
+Status notes: "confirmed" = Bry said it works. Everything else = no confirmation seen, please verify against the code.
+
+### Changes provided in chat
+1. Upload size limits — CONFIRMED by Bry
+   - common.js: MAX_FILE_MB = 10, MAX_IMG_MB = 5, tooBig(); check added in openCrop()
+   - teacher-dashboard.js: check added in readFile()
+2. Burger menu moved to the top-right corner — Bry: works
+   - common.css: .top gap, .top .left display:contents, .right/.burger order, #menu anchored right, #notif/#inbox right:72px, .pvtop .burger
+3. Homepage left tab open/close (foldLeft in common.js + .hside.fold rules in common.css) — applied, then REJECTED by Bry
+   - Bry removed the foldLeft code from common.js. The ".hside.fold" CSS block in common.css may still exist (harmless, safe to delete).
+4. Customize: free color pickers hidden (common.css `.opt:has(#c-bg), ...`), saved custom colors cleared on load (common.js). Only themes, dark mode, font style remain.
+5. Customize: background image option hidden (common.css `.opt:has(#c-img)`), saved background cleared on load (common.js).
+6. Profile pages: "Remove photo" button (common.js removePic / addRmPic + MutationObserver on #view).
+7. Homepage polish, all dashboards (common.css): smaller greeting card, announcement lists taller (210px), side tabs swapped (courses/sections/needs-attention left, calendar right; phones: announcements, left tab, calendar).
+8. Teacher dashboard: single "Upload a file" button for assignments and lessons (teacher-dashboard.js patch block removes the duplicate "Choose file" button on load).
+9. icons.js (emoji → Lucide icons): v1 given in chat; Bry fixed it himself. Current implementation unknown.
+
+Files touched by these chat suggestions: common.js, common.css, teacher-dashboard.js, icons.js, HTML script tags.
+
+### Not done / pending
+- Admin Needs Attention "Show more" (NOT delivered, handed to Codex). Spec: admin dashboard only, other dashboards keep the old design. Show the 3 most important items first, button "Show more (n)" / "Show less". Priority: schedule conflicts, absent teachers, subjects without a teacher, students without a section, sections without an adviser, teachers over the section limit, teachers without sections, vacant class slots.
+- Panelist item #4 (move the right-side panel to the left): undecided, no change. Bry is reconsidering.
+- Panelist item #6 (remove decorative subject/section icons): postponed.
+- Remaining panelist list for Codex: Admin (event details on click, card layout, archive vs permanent delete of accounts, bulk registration, information hierarchy); Teacher (multiple-choice settings copy/shuffle, assignment textbox overlap, upload + edit in the same assignment, deadline validation, remove suggested scores, auto-grade multiple choice, manual grading).
+
+### Issues discovered / to fix before real data
+- Login dev bypass is still ON (login-page.js and the guard in common.js). Must be turned back on.
+- common.js renders announcement title and text without HTML escaping (aList / openA). Needs escaping before real users post.
+- The student side still uses sample subjects and tasks. Students cannot yet see teacher assignments and lessons, and there is no student submission flow.
+- All data lives in browser localStorage (acadex_db, acadex_session, acadex_theme, acadex_pic, acadex_settings, acadex_ann_teacher, acadex_ann_admin, acadex_t_data, acadex_t_grades). The backend will replace it.
+
+## 2026-12-30 — Supabase connection added (backend, by Claude)
+- Files affected: `supabase-config.js` (new), `index.html` (script tags).
+- Added the Supabase client (`sb`) with the project URL and anon key. Backend wiring will replace data.js/localStorage page by page, starting with login.
+- Frontend (Codex): do not edit supabase-config.js, auth, or login logic; keep UI changes separate.
+
+## 2026-12-30 — Added login email fields to Admin account forms
+
+- Files affected: `admin-dashboard.js`, `development_log.md`.
+- Added an Email address field to New/Edit Student, separate from the existing school Student ID. Student email is loaded into the edit form and saved as its own `email` property in the local account record.
+- Kept the existing Teacher ID separate and relabeled the existing teacher email field as Email address. Teacher email continues to load/save through its existing `email` property.
+- Both forms use email input types and the existing optional-email format validation convention. No password field, Supabase authentication, account provisioning, or Supabase configuration changes were made.
+- Testing: `node --check admin-dashboard.js` and `git diff --check` passed. Manual browser form testing remains pending.

@@ -139,7 +139,7 @@ V.home = () => {
         <div class="wpills"><span>📋 ${act} active task${act == 1 ? '' : 's'}</span><span>⏰ ${soon} almost due</span></div></section>
       <div class="agrid">${aPanel('admin', '🛡️')}${aPanel('teacher', '👩‍🏫')}${aPanel('general', '📢')}</div>
     </div>
-    <aside class="panel hside"><h2>📚 My Courses</h2><div class="list" id="student-courses" style="max-height:none">${
+    <aside class="panel hside"><h2>📚 My Courses</h2><div class="list" id="student-courses" style="max-height:440px">${
       compactListHTML('student-courses', subjects.map(s => `<div class="row"><div>${s.ico} ${s.name}<small>${left(s)} task${left(s) == 1 ? '' : 's'} left</small></div>
         <button class="btn" onclick="location.hash='#subject/${s.id}'">Open</button></div>`))}</div></aside></div>`;
 };

@@ -776,47 +776,54 @@ const hit = (x, text) => {
 const accountMatches = (account, text) => hit(account, `${text} ${account.name || ''} ${account.firstName || ''} ${account.lastName || ''} ${formatAccountName(account)}`)
   && (AC.letter == 'all' || accountNameParts(account).last.toLocaleUpperCase().startsWith(AC.letter));
 
+// Shows account actions above the table for selected records and wraps them on narrow screens.
+const accountActions = () => {
+  const list = AC.tab == 'stu' ? DB.students : DB.teachers;
+  const selected = list.filter(account => AC.selected.includes(account.id));
+  if (!selected.length) return '';
+  const archived = selected.filter(isArchived).length, active = selected.length - archived;
+  return `<div class="cc" style="margin:8px 0;flex-wrap:wrap;justify-content:flex-start"><small>${selected.length} selected</small>
+    ${active ? `<button class="btn ghost" onclick="bulkArchiveAccounts()">Archive selected (${active})</button><button class="btn ghost" onclick="bulkScheduleArchive()">Auto archive selected (${active})</button>` : ''}
+    ${archived ? `<button class="btn ghost" onclick="bulkRestoreAccounts()">Restore selected (${archived})</button>` : ''}
+    <button class="btn ghost" onclick="bulkDeleteAccounts()">Delete selected (${selected.length})</button>
+    <button class="btn ghost" onclick="exportSelectedAccounts()">Export selected (${selected.length})</button></div>`;
+};
+
 const stuRows = () => {
   const L = DB.students.filter(s => accountMatches(s, s.id) && (AC.sec == '' || (AC.sec == '-' ? !s.sec : s.sec == AC.sec))).sort(sortAccounts);
   const act = DB.students.filter(s => !isArchived(s) && isAct(s)).length, arch = DB.students.filter(isArchived).length, none = DB.students.filter(s => !isArchived(s) && isAct(s) && !s.sec).length;
   return `<div class="cc" style="flex-wrap:wrap;margin-bottom:10px">${chipH('a', `${act} active`)}${chipH('x', `${DB.students.length - act - arch} inactive`)}${arch ? chipH('f', `${arch} archived`) : ''}${none ? chipH('f', `${none} without a section`) : ''}<small style="opacity:.65">${L.length} shown</small></div>`
-    + `<div class="cc" style="margin:8px 0">${AC.selected.length ? `<button class="btn ghost" onclick="bulkArchiveAccounts()">Archive selected (${AC.selected.length})</button><button class="btn ghost" onclick="bulkScheduleArchive()">Auto archive selected (${AC.selected.length})</button><button class="btn ghost" onclick="exportSelectedAccounts()">Export selected (${AC.selected.length})</button>` : ''}</div>`
-    + tbl(['', 'Name', 'ID', 'Section', 'Status', 'Actions'], L.slice((AC.page - 1) * AC.perPage, AC.page * AC.perPage).map(s => `<tr class="clk" onclick="editStu('${s.id}')"><td data-l="Select"><input type="checkbox" ${AC.selected.includes(s.id) ? 'checked' : ''} onclick="event.stopPropagation()" onchange="setAccountSelected('${s.id}',this.checked)"></td><td data-l="Name"><b>${esc(formatAccountName(s))}</b></td><td data-l="ID">${s.id}</td>
-      <td data-l="Section">${s.sec ? esc(secName(s.sec)) : chipH('f', 'None')}</td><td data-l="Status">${isArchived(s) ? chipH('x', 'Archived') : isAct(s) ? chipH('a', 'Active') : chipH('x', 'Inactive')}${s.exitDate ? `<small>Graduation: ${esc(s.exitDate)}</small>` : ''}</td><td data-l="Actions"><button class="btn ghost" onclick="event.stopPropagation();archiveAccount('stu','${s.id}')">${isArchived(s) ? 'Restore' : 'Archive'}</button> <button class="btn ghost" onclick="event.stopPropagation();scheduleAccountExit('stu','${s.id}')">Auto archive</button> <button class="btn ghost" onclick="event.stopPropagation();deleteAccount('stu','${s.id}')">Delete</button></td></tr>`), 'No students found.')
+    + accountActions()
+    + tbl(['', 'Name', 'ID', 'Section', 'Status'], L.slice((AC.page - 1) * AC.perPage, AC.page * AC.perPage).map(s => `<tr class="clk" onclick="editStu('${s.id}')"><td data-l="Select"><input type="checkbox" ${AC.selected.includes(s.id) ? 'checked' : ''} onclick="event.stopPropagation()" onchange="setAccountSelected('${s.id}',this.checked)"></td><td data-l="Name"><b>${esc(formatAccountName(s))}</b></td><td data-l="ID">${s.id}</td>
+      <td data-l="Section">${s.sec ? esc(secName(s.sec)) : chipH('f', 'None')}</td><td data-l="Status">${isArchived(s) ? chipH('x', 'Archived') : isAct(s) ? chipH('a', 'Active') : chipH('x', 'Inactive')}${s.exitDate ? `<small>Graduation: ${esc(s.exitDate)}</small>` : ''}</td></tr>`), 'No students found.')
     + accountPager(L.length);
 };
 const tchRows = () => {
   const L = DB.teachers.filter(t => accountMatches(t, `${t.id} ${t.dept}`)).sort(sortAccounts);
   return `<div class="cc" style="flex-wrap:wrap;margin-bottom:10px">${chipH('a', `${DB.teachers.filter(t => !isArchived(t) && isAct(t)).length} active`)}${chipH('x', `${DB.teachers.filter(t => !isArchived(t) && !isAct(t)).length} inactive`)}${DB.teachers.some(isArchived) ? chipH('f', `${DB.teachers.filter(isArchived).length} archived`) : ''}<small style="opacity:.65">${L.length} shown</small></div>`
-    + `<div class="cc" style="margin:8px 0">${AC.selected.length ? `<button class="btn ghost" onclick="bulkArchiveAccounts()">Archive selected (${AC.selected.length})</button><button class="btn ghost" onclick="bulkScheduleArchive()">Auto archive selected (${AC.selected.length})</button><button class="btn ghost" onclick="exportSelectedAccounts()">Export selected (${AC.selected.length})</button>` : ''}</div>`
-    + tbl(['', 'Name', 'ID', 'Department', 'Sections', 'Status', 'Actions'], L.slice((AC.page - 1) * AC.perPage, AC.page * AC.perPage).map(t => `<tr class="clk" onclick="editTch('${t.id}')"><td data-l="Select"><input type="checkbox" ${AC.selected.includes(t.id) ? 'checked' : ''} onclick="event.stopPropagation()" onchange="setAccountSelected('${t.id}',this.checked)"></td><td data-l="Name"><div class="av"><b>${esc(formatAccountName(t))}</b>${advises(t.id).length ? ' ' + chipH('f', 'Adviser') : ''}</div></td>
-      <td data-l="ID">${t.id}</td><td data-l="Department">${esc(t.dept)}</td><td data-l="Sections">${tSections(t.id).length}</td><td data-l="Status">${isArchived(t) ? chipH('x', 'Archived') : isAct(t) ? chipH('a', 'Active') : chipH('x', 'Inactive')}${t.exitDate ? `<small>Resignation: ${esc(t.exitDate)}</small>` : ''}</td><td data-l="Actions"><button class="btn ghost" onclick="event.stopPropagation();archiveAccount('tch','${t.id}')">${isArchived(t) ? 'Restore' : 'Archive'}</button> <button class="btn ghost" onclick="event.stopPropagation();scheduleAccountExit('tch','${t.id}')">Auto archive</button> <button class="btn ghost" onclick="event.stopPropagation();deleteAccount('tch','${t.id}')">Delete</button></td></tr>`), 'No teachers found.') + accountPager(L.length);
-};
-
-// Archives or restores an account while preserving its related records.
-const archiveAccount = (kind, id) => {
-  const list = kind == 'stu' ? DB.students : DB.teachers, account = list.find(x => x.id == id);
-  if (!account) return;
-  const backup = JSON.stringify(DB);
-  if (isArchived(account)) {
-    account.archived = false;
-    account.active = account.archiveActive !== false;
-    delete account.archiveActive;
-    delete account.exitDate; delete account.exitReason;
-    logA(`Restored ${kind == 'stu' ? 'student' : 'teacher'} account ${id}`);
-  } else {
-    account.archiveActive = isAct(account);
-    account.archived = true; account.active = false;
-    logA(`Archived ${kind == 'stu' ? 'student' : 'teacher'} account ${id}`);
-  }
-  if (!saveDB()) { Object.assign(DB, JSON.parse(backup)); return toast('Could not save this change in browser storage'); }
-  acAll(); toast(isArchived(account) ? 'Account archived' : 'Account restored');
+    + accountActions()
+    + tbl(['', 'Name', 'ID', 'Department', 'Sections', 'Status'], L.slice((AC.page - 1) * AC.perPage, AC.page * AC.perPage).map(t => `<tr class="clk" onclick="editTch('${t.id}')"><td data-l="Select"><input type="checkbox" ${AC.selected.includes(t.id) ? 'checked' : ''} onclick="event.stopPropagation()" onchange="setAccountSelected('${t.id}',this.checked)"></td><td data-l="Name"><div class="av"><b>${esc(formatAccountName(t))}</b>${advises(t.id).length ? ' ' + chipH('f', 'Adviser') : ''}</div></td>
+      <td data-l="ID">${t.id}</td><td data-l="Department">${esc(t.dept)}</td><td data-l="Sections">${tSections(t.id).length}</td><td data-l="Status">${isArchived(t) ? chipH('x', 'Archived') : isAct(t) ? chipH('a', 'Active') : chipH('x', 'Inactive')}${t.exitDate ? `<small>Resignation: ${esc(t.exitDate)}</small>` : ''}</td></tr>`), 'No teachers found.') + accountPager(L.length);
 };
 
 // Keeps account selection synced with the current list display.
 const setAccountSelected = (id, checked) => {
   AC.selected = checked ? [...new Set([...AC.selected, id])] : AC.selected.filter(x => x != id);
   drawAc();
+};
+
+// Restores selected archived accounts and returns each one to its previous active state.
+const bulkRestoreAccounts = () => {
+  const list = AC.tab == 'stu' ? DB.students : DB.teachers, targets = list.filter(x => AC.selected.includes(x.id) && isArchived(x));
+  if (!targets.length) return toast('Select archived accounts to restore');
+  const backup = JSON.stringify(DB);
+  targets.forEach(x => {
+    x.archived = false; x.active = x.archiveActive !== false;
+    delete x.archiveActive; delete x.exitDate; delete x.exitReason;
+  });
+  if (!saveDB()) { Object.assign(DB, JSON.parse(backup)); return toast('Could not save the restore changes in browser storage'); }
+  logA(`Restored ${targets.length} ${AC.tab == 'stu' ? 'student' : 'teacher'} account${pl(targets.length)}`);
+  AC.selected = []; acAll(); toast(`Restored ${targets.length} account${pl(targets.length)}`);
 };
 
 // Archives selected current-tab accounts while preserving associated records.
@@ -882,27 +889,6 @@ const bulkDeleteAccounts = () => {
   } catch (e) { toast('Accounts deleted, but saved grades could not be cleaned up'); }
   logA(`Permanently deleted ${targets.length} ${AC.tab == 'stu' ? 'student' : 'teacher'} account${pl(targets.length)}`);
   AC.selected = []; acAll(); toast(`Permanently deleted ${targets.length} account${pl(targets.length)}`);
-};
-
-// Routes the single-account delete button through the bulk confirmation flow.
-const deleteAccount = (kind, id) => {
-  AC.tab = kind; AC.selected = [id]; acAll(); bulkDeleteAccounts();
-};
-
-// Sets the graduation or resignation date used by automatic archive rules.
-const scheduleAccountExit = (kind, id) => {
-  const list = kind == 'stu' ? DB.students : DB.teachers, account = list.find(x => x.id == id);
-  if (!account) return;
-  const reason = kind == 'stu' ? 'graduation' : 'resignation';
-  const date = prompt(`Enter the ${reason} date (YYYY-MM-DD):`, account.exitDate || '');
-  if (date === null) return;
-  if (date) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date), parsed = match && new Date(+match[1], +match[2] - 1, +match[3]);
-    if (!parsed || parsed.getFullYear() != +match[1] || parsed.getMonth() != +match[2] - 1 || parsed.getDate() != +match[3]) return toast('Enter a valid date as YYYY-MM-DD');
-  }
-  account.exitReason = reason; account.exitDate = date;
-  if (!date) { delete account.exitReason; delete account.exitDate; }
-  saveDB(); logA(`${date ? 'Scheduled' : 'Cleared'} auto-archive for ${account.name}`); acAll();
 };
 
 // Archives accounts whose exit date plus the configured delay has passed.
@@ -1026,6 +1012,7 @@ document.body.insertAdjacentHTML('beforeend', `
   <div class="mbody" style="display:flex;flex-direction:column;gap:10px;padding-top:12px">
     <label class="lgf">Full name<input class="search" id="st-n" maxlength="60"></label>
     <label class="lgf">Student ID<input class="search" id="st-i" maxlength="20"></label>
+    <label class="lgf">Email address<input class="search" id="st-e" type="email" maxlength="80" autocomplete="email"></label>
     <label class="lgf">Section<select class="search" id="st-s"></select></label>
     <label class="cc" style="font-weight:600;justify-content:space-between">Active account<span class="sw"><input type="checkbox" id="st-a"><span></span></span></label>
     <div class="ctrl" style="margin:6px 0"><button class="btn ghost" id="st-rp" onclick="resetPw()">🔑 Reset password</button><button class="btn ghost" onclick="closeAcM()">Cancel</button><button class="btn" onclick="saveStu()">Save</button></div>
@@ -1036,7 +1023,7 @@ document.body.insertAdjacentHTML('beforeend', `
     <label class="lgf">Full name<input class="search" id="tc-n" maxlength="60"></label>
     <label class="lgf">Employee ID<input class="search" id="tc-i" maxlength="20"></label>
     <label class="lgf">Department<input class="search" id="tc-d" maxlength="40"></label>
-    <label class="lgf">Email<input class="search" id="tc-e" type="email" maxlength="80"></label>
+    <label class="lgf">Email address<input class="search" id="tc-e" type="email" maxlength="80" autocomplete="email"></label>
     <label class="cc" style="font-weight:600;justify-content:space-between">Active account<span class="sw"><input type="checkbox" id="tc-a"><span></span></span></label>
     <div class="ctrl" style="margin:6px 0"><button class="btn ghost" id="tc-rp" onclick="resetPw()">🔑 Reset password</button><button class="btn ghost" onclick="closeAcM()">Cancel</button><button class="btn" onclick="saveTch()">Save</button></div>
   </div></div></div>`);
@@ -1046,20 +1033,21 @@ const resetPw = () => { logA(`Requested a password reset for ${ACID}`); toast('P
 
 const editStu = id => {
   ACID = id;
-  const s = id ? DB.students.find(x => x.id == id) : {id:nextStuId(), name:'', sec:AC.sec && AC.sec != '-' ? AC.sec : '', active:true};
+  const s = id ? DB.students.find(x => x.id == id) : {id:nextStuId(), name:'', email:'', sec:AC.sec && AC.sec != '-' ? AC.sec : '', active:true};
   $('#st-h').textContent = id ? 'Edit student' : 'New student';
-  $('#st-n').value = s.name; $('#st-i').value = s.id; $('#st-i').readOnly = !!id; $('#st-a').checked = isAct(s);
+  $('#st-n').value = s.name; $('#st-i').value = s.id; $('#st-i').readOnly = !!id; $('#st-e').value = s.email || ''; $('#st-a').checked = isAct(s);
   $('#st-s').innerHTML = `<option value="">— No section —</option>` + DB.sections.map(x => `<option value="${x.id}" ${x.id == s.sec ? 'selected' : ''}>${esc(x.name)} • Grade ${x.grade}</option>`).join('');
   $('#st-rp').style.display = id ? '' : 'none';
   $('#stumod').classList.add('open');
 };
 const newStu = () => editStu('');
 const saveStu = () => {
-  const n = $('#st-n').value.trim(), id = $('#st-i').value.trim(), sec = $('#st-s').value, act = $('#st-a').checked;
+  const n = $('#st-n').value.trim(), id = $('#st-i').value.trim(), email = $('#st-e').value.trim(), sec = $('#st-s').value, act = $('#st-a').checked;
   if (!n) return toast('Please add the student\'s name ✍️');
   if (!id) return toast('Please add a student ID');
-  if (!ACID) { if (DB.students.some(x => x.id == id)) return toast('That student ID already exists'); DB.students.push({id, name:n, sec, active:act, createdAt:new Date().toISOString()}); logA(`Added the student ${n} (${id})${sec ? ' to ' + secName(sec) : ''}`); }
-  else { const s = DB.students.find(x => x.id == ACID), moved = s.sec != sec; Object.assign(s, {name:n, sec, active:act}); logA(`Edited the student ${n}${moved ? `, moved to ${sec ? secName(sec) : 'no section'}` : ''}${act ? '' : ' (inactive)'}`); }
+  if (email && !/^\S+@\S+\.\S+$/.test(email)) return toast('That email does not look right');
+  if (!ACID) { if (DB.students.some(x => x.id == id)) return toast('That student ID already exists'); DB.students.push({id, name:n, email, sec, active:act, createdAt:new Date().toISOString()}); logA(`Added the student ${n} (${id})${sec ? ' to ' + secName(sec) : ''}`); }
+  else { const s = DB.students.find(x => x.id == ACID), moved = s.sec != sec; Object.assign(s, {name:n, email, sec, active:act}); logA(`Edited the student ${n}${moved ? `, moved to ${sec ? secName(sec) : 'no section'}` : ''}${act ? '' : ' (inactive)'}`); }
   saveDB(); closeAcM(); acAll(); toast('Saved ✅');
 };
 const editTch = id => {

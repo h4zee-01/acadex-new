@@ -18,10 +18,13 @@
     {id:'sci', name:'Science', ico:'🔬', desc:'Foundations of physics and chemistry.',
      lessons:['Lesson 1: Matter','Lesson 2: Energy'],
      tasks:[mk('Lab Report 1','Report',-2), mk('Chapter Quiz','Quiz',5)]},
-     //added a sample value here
-     /*{id:'sci', name:'tagalog', ico:'🔬', desc:'Foundations of physics and chemistry.',
+     //sample data
+     {id:'sci', name:'Tagalog', ico:'🔬', desc:'Foundations of physics and chemistry.',
      lessons:['Lesson 1: Matter','Lesson 2: Energy'],
-     tasks:[mk('Lab Report 1','Report',-2), mk('Chapter Quiz','Quiz',5)]}*/
+     tasks:[mk('Lab Report 1','Report',-2), mk('Chapter Quiz','Quiz',5)]},
+     {id:'sci', name:'Tagalog', ico:'🔬', desc:'Foundations of physics and chemistry.',
+     lessons:['Lesson 1: Matter','Lesson 2: Energy'],
+     tasks:[mk('Lab Report 1','Report',-2), mk('Chapter Quiz','Quiz',5)]},
 
   ];
 
