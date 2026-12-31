@@ -274,3 +274,32 @@ Files touched by these chat suggestions: common.js, common.css, teacher-dashboar
 - Students see only their own section's schedule and only events of terms they may see; teachers/admin see all. Admin writes everything; teachers manage only their own 'teacher' announcements.
 - `exam_schedule` is empty until the admin Schedules page is connected.
 - Frontend (Codex): no changes yet. These pages still read data.js until migrated.
+
+## 2026-12-31 — Assignments, lessons, submissions, grades (backend, by Claude)
+- Files affected: none in the repo (Supabase SQL only).
+- Created `assignments`, `questions`, `question_options`, `answer_keys` (teacher/admin only), `lessons`, `submissions`, `answers`, `grades` with RLS; the current term is set automatically by a trigger.
+- Server-side functions: `submit_online` (deadline + section checks, auto-grades multiple choice), `submit_file`, `my_term_average` (hidden until the term's grades are released). Students cannot write to submissions or grades directly.
+- Seeded sample ITMAWD • Programming 6 assignments and one lesson.
+- Not done yet: Storage bucket and limits (10 MB files / 5 MB images), migrating dashboards off data.js/localStorage, Edge Functions for admin account management.
+- Frontend (Codex): no changes yet. When pages are migrated, answers must be sent as `[{q, choice}|{q, txt}]` to `sb.rpc('submit_online', ...)`.
+
+## 2026-12-31 — Function permissions fix (backend, by Claude)
+- Files affected: none in the repo (Supabase SQL only).
+- Problem: SQL D revoked EXECUTE on helper functions (`my_role()` etc.) from PUBLIC/anon, which was the only grant they had, so RLS policies failed with "permission denied for function" and login broke.
+- Fix: explicit EXECUTE grants to `authenticated` for the helper and student-submission functions. `anon` still has none; `assert_can_submit` is internal only.
+- Rule: every new function must get an explicit `grant execute ... to authenticated` if it is used by RLS policies or called from the browser.
+- Frontend (Codex): nothing to change.
+
+## 2026-12-31 — File storage (backend, by Claude)
+- Files affected: none in the repo (Supabase SQL only).
+- Created Storage buckets: `course-files`, `submissions`, `avatars` (private, signed links) and `announcements` (public). Limits: 10 MB documents / 5 MB images, with allowed file types.
+- Storage rules: subject teacher/admin manage course files, section students read; students upload only to `<own id>/<assignment id>/`, for file assignments, before the deadline; photos only in the owner's folder; announcement images by admin or the teacher's own folder.
+- `submit_file` now requires the path `<student id>/<assignment id>/<file>`. Deleting DB rows does not delete files; remove them through the Storage API.
+- Frontend (Codex): nothing to change yet. File upload code will be added when pages are migrated.
+
+## 2026-12-31 — File storage (backend, by Claude)
+- Files affected: none in the repo (Supabase SQL only).
+- Created Storage buckets: `course-files`, `submissions`, `avatars` (private, signed links) and `announcements` (public). Limits: 10 MB documents / 5 MB images, with allowed file types.
+- Storage rules: subject teacher/admin manage course files, section students read; students upload only to `<own id>/<assignment id>/`, for file assignments, before the deadline; photos only in the owner's folder; announcement images by admin or the teacher's own folder.
+- `submit_file` now requires the path `<student id>/<assignment id>/<file>`. Deleting DB rows does not delete files; remove them through the Storage API.
+- Frontend (Codex): nothing to change yet. File upload code will be added when pages are migrated.
