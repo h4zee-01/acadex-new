@@ -303,3 +303,26 @@ Files touched by these chat suggestions: common.js, common.css, teacher-dashboar
 - Storage rules: subject teacher/admin manage course files, section students read; students upload only to `<own id>/<assignment id>/`, for file assignments, before the deadline; photos only in the owner's folder; announcement images by admin or the teacher's own folder.
 - `submit_file` now requires the path `<student id>/<assignment id>/<file>`. Deleting DB rows does not delete files; remove them through the Storage API.
 - Frontend (Codex): nothing to change yet. File upload code will be added when pages are migrated.
+
+## 2026-12-31 — Sample content (backend, by Claude)
+- Files affected: none in the repo (Supabase SQL only).
+- Added fictional sample data: 9 quizzes (auto-graded multiple choice with hidden keys), 5 link lessons, English assignments per section (past-term graded work, a graded December activity, one open assignment), 5 announcements, and an exam schedule (3 days x 3 periods, no proctor double-booked).
+- Past terms 25-1 and 25-2 are released, so students see term averages; term 26-1 average stays hidden until released.
+- Open assignments are due a few days after seeding; run the saved "refresh demo deadlines" query before each test session.
+- Optional: realistic fictional names for testers via an update query; login IDs unchanged.
+- Frontend (Codex): no changes. Sample data only; no real student data.
+
+## 2026-12-31 — Student dashboard migration started (backend, by Claude)
+- Plan: Stage A (profile, subjects, assignments, lessons, quiz + file submission, announcements), Stage B (schedules, calendar), Stage C (grades, teacher availability). New file `student-data.js` will load data from Supabase; `student-dashboard.js` data parts will be swapped in place.
+- Frontend (Codex): please do not edit `student-dashboard.js`, `common.js` or `data.js` until Stage A is logged as finished. UI work on the Teacher/Admin pages and CSS is fine.
+
+## 2027-01-01 — Student dashboard connected to Supabase (backend, by Claude)
+- Files affected: `student-data.js` (new), `student-actions.js` (new), `student-dashboard.js`, `student-dashboard.html`. `common.js`, `data.js` unchanged.
+- `student-data.js` loads profile, subjects, assignments, lessons, submissions, grades, announcements, schedules, exams, events and terms from Supabase and fills the same globals the UI already used (`DB`, `student`, `subjects`, `announcements`), then starts `student-dashboard.js` and `student-actions.js`. Database text is HTML-escaped on load.
+- Quiz taking (server auto-grades multiple choice; short answers pending review; one attempt) and file hand-in (browser checks 10 MB / allowed types, Storage and `submit_file` re-check on the server, deadline enforced server-side).
+- SQL G: schedules readable by all logged-in users; `submit_online` now rejects a second attempt.
+- Frontend (Codex): `student-dashboard.js` data sections are now backend-driven; UI/CSS/layout edits are fine, but do not change `SD`, `loadStudentData`, or the submit/quiz functions. Teacher and Admin dashboards are still on demo data.
+
+## 2027-01-02 — Teacher dashboard migration started (backend, by Claude)
+- Plan: load the teacher's real sections, subjects, rosters, assignments/quizzes, submissions and grades from Supabase; create/edit assignments and quizzes; grade submissions. New file `teacher-data.js` (same approach as `student-data.js`).
+- Frontend (Codex): please do not edit `teacher-dashboard.js` until this is logged as finished. Student and Admin pages are unaffected.

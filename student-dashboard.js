@@ -1,31 +1,5 @@
-
-
-  /* ---------- DATA (edit these!) ---------- */
-  // due = days from today (negative = already passed)
-  const mk = (n, type, due, desc, st) => ({n, type, due, given: due - 7, st: st || 'active',
-    desc: desc || 'Read the instructions carefully, answer all items, and submit before the deadline.'});
-  const subjects = [
-    {id:'prog4', name:'Programming 4', ico:'💻', desc:'Advanced Java: object-oriented design, collections, and building small apps.',
-     lessons:['Lesson 1: Classes & Objects','Lesson 2: Inheritance','Lesson 3: Interfaces','Lesson 4: Collections'],
-     tasks:[mk('01 LMS Activity 2','Quiz',2,'Answer all items. Choose the best answer for each question.'), mk('02 Lab Exercise','Activity',6),
-            mk('Midterm Project','Project',-3), mk('00 Orientation Quiz','Quiz',-10,'','done')]},
-    {id:'math', name:'Mathematics', ico:'📐', desc:'Algebra, functions, and problem solving.',
-     lessons:['Lesson 1: Functions','Lesson 2: Graphs','Lesson 3: Word Problems'],
-     tasks:[mk('Problem Set 3','Activity',1), mk('Unit Quiz','Quiz',9), mk('Problem Set 2','Activity',-5)]},
-    {id:'eng', name:'English Communication', ico:'📚', desc:'Academic writing, reading, and presentations.',
-     lessons:['Lesson 1: Essay Structure','Lesson 2: Citations'],
-     tasks:[mk('Reflection Paper','Essay',3), mk('Oral Presentation','Activity',12)]},
-    {id:'sci', name:'Science', ico:'🔬', desc:'Foundations of physics and chemistry.',
-     lessons:['Lesson 1: Matter','Lesson 2: Energy'],
-     tasks:[mk('Lab Report 1','Report',-2), mk('Chapter Quiz','Quiz',5)]},
-     //sample data
-     {id:'sci', name:'Tagalog', ico:'🔬', desc:'Foundations of physics and chemistry.',
-     lessons:['Lesson 1: Matter','Lesson 2: Energy'],
-     tasks:[mk('Lab Report 1','Report',-2), mk('Chapter Quiz','Quiz',5)]},
-     {id:'sci', name:'Tagalog', ico:'🔬', desc:'Foundations of physics and chemistry.',
-     lessons:['Lesson 1: Matter','Lesson 2: Energy'],
-     tasks:[mk('Lab Report 1','Report',-2), mk('Chapter Quiz','Quiz',5)]},
-  ];
+/* ---------- DATA: loaded from Supabase by student-data.js ---------- */
+  const subjects = SD.subjects;
 
   /* ---------- HELPERS ---------- */
   const fd = o => { const x = new Date(); x.setDate(x.getDate() + o); return x.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}); };
